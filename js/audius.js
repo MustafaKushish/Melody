@@ -87,7 +87,6 @@ const note = `<p class="aud-note">${icon('waves')}<span>Musik von <a href="https
 
 export function viewAudius() {
   return `<div class="aud-hero">
-      <div class="kind">${icon('waves')} Neu in Melody</div>
       <h1>Freie Musik</h1>
       <p class="sub">Tausende Songs unabhängiger Künstler:innen – kostenlos und werbefrei gestreamt über Audius.</p>
       <form data-form="audius-search" role="search"><label class="search">${icon('search')}<input class="input" id="aud-q" type="search" placeholder="Song oder Künstler auf Audius suchen …" autocomplete="off" enterkeyhint="search"></label></form>

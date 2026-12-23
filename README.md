@@ -6,6 +6,8 @@ Melody ist eine Musik-App für **iPhone, iPad, Android, Windows, macOS und Linux
 
 ## ✨ Funktionen
 
+> **Neu in Melody 4.0:** Komplett neues Design. Melody sieht aus und fühlt sich an wie ein edles Hi-Fi-Gerät: echte Tasten statt flacher Knöpfe, eine warme Lichtfarbe statt bunter Verläufe, eine eigene Schrift und eine dunkle und eine silberne Ausführung.
+>
 > **Neu in Melody 3.5:** Neues Design mit Glas-Flächen und Animationen, ein Player mit Schallplatte und Farben aus dem Cover, und im Fitness-Modus überlappt nichts mehr.
 >
 > **Neu in Melody 3.2:** Freie Musik von Audius – tausende Songs kostenlos streamen.
@@ -124,10 +126,12 @@ Melody ist eine Musik-App für **iPhone, iPad, Android, Windows, macOS und Linux
 - Titel, Künstler, Album, Jahr und Genre lassen sich jederzeit ändern. Titel mit arabischer, persischer oder hebräischer Schrift werden richtig herum angezeigt.
 
 ### 🎨 Design & Player
-- **Der Player:** Hinter dem Cover liegt eine Schallplatte, die beim Abspielen herausfährt und sich dreht (mit dem Cover als Etikett). Hintergrund, Glühen, Fortschrittsbalken und Visualizer nehmen die Farben des Covers an und blenden beim Songwechsel weich über.
-- **Im Takt:** Mit Klangeffekten (Computer, Android) pulsiert das Glühen unter dem Cover mit dem Bass. Ohne Web Audio (iPhone) pulsiert es im Tempo des Songs, wenn es bekannt ist.
+- **Der Player:** Hinter dem Cover liegt eine Schallplatte, die beim Abspielen herausfährt und sich dreht (mit dem Cover als Etikett). Hintergrund, Tasten, Fortschrittsbalken und Visualizer nehmen die Farben des Covers an und blenden beim Songwechsel weich über.
 - Neues Cover kommt beim Wischen von der Seite herein, beim Pausieren tritt es einen Schritt zurück und die Platte fährt wieder hinein. Auf großen Bildschirmen steht das Cover links, alles andere rechts.
-- Überall: ein ruhig fließender Farbhintergrund, Glas-Flächen, eine schwebende Player-Leiste mit kleinem Equalizer, Karten mit Lichtstreifen beim Darüberfahren und Seiten, die gestaffelt hereingleiten. Beim gerade laufenden Song zeigt die Liste einen Equalizer statt der Nummer.
+- **Tasten:** Erhöht heißt „drückbar“, eingerastet und beleuchtet heißt „an“. Die Abspieltaste bleibt gedrückt, solange Musik läuft, wie bei einem Kassettendeck. Das gilt überall: Player, Fahrer-, Fitness-, Party- und Kinder-Modus.
+- **Lichtfarbe:** In den Einstellungen gibt es neun Farben für die beleuchteten Tasten. Alle sind hell genug für dunkle Schrift.
+- Beim gerade laufenden Song zeigt die Liste einen Equalizer statt der Nummer.
+- Schrift: Archivo (SIL Open Font License, `css/fonts/`), liegt in der App und funktioniert offline.
 - „Bewegung reduzieren“ (System) und der ruhige Modus in Melody schalten alle Animationen ab.
 
 ### 📱 Für jedes Gerät angepasst
@@ -312,7 +316,7 @@ Studios brauchen für Musik über Lautsprecher eine **GEMA-Lizenz für öffentli
 ## 🗂 Aufbau
 
 ```
-index.html, css/, icons/   App-Oberfläche (PWA, offline-fähig); css/design.css: Design 3.5
+index.html, css/, icons/   App-Oberfläche (PWA, offline-fähig); css/design.css: Design 4 (Farben, Tasten, Flächen)
 js/app.js                  Ansichten: Start, Bibliothek, Playlists, Radio, Einstellungen
 js/account.js              Anmeldung, Abo-Auswahl, Gutscheine, Konto
 js/lyrics.js               Lyrics, Karaoke-Modus, Mikrofon, Mitsing-Quote
@@ -324,7 +328,7 @@ js/catalog.js, js/share.js Melody-Katalog, Downloads, geteilte Playlists
 js/drive.js, js/party.js   Fahrermodus (Karte, Navigation, Sprache), Party-Modus
 js/drive-music.js          Musikwünsche per Sprache, Funkloch-Erkennung im Fahrermodus
 js/fitness.js, js/bpm.js   Fitness-Modus, Tempo-Erkennung
-js/fx.js                   Cover-Farben, Schallplatte und Takt-Glühen des Players
+js/fx.js                   Cover-Farben, und Schallplatte des Players
 js/trainer.js              Fitness-Trainer: Übungen, Pläne, Tipps, Steigerung
 js/recognize.js            Song erkennen (js/fingerprint.js: Audio-Fingerabdruck)
 js/podcasts.js             Podcasts & Hörbücher

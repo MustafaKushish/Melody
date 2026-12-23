@@ -29,14 +29,22 @@ import {
   coverUrl, coverHTML, groupCover, setRangeP, openSheet, closeSheet, promptSheet, confirmSheet,
 } from './core.js';
 
-const VERSION = '3.5.1';
+const VERSION = '4.0.0';
 
+// The light of the keys. All of them are bright enough for dark lettering.
+const ACCENTS = [['#ffb454', 'Bernstein'], ['#ff8a70', 'Koralle'], ['#ff8fb8', 'Rosé'], ['#c3a2ff', 'Flieder'], ['#8fb0ff', 'Kornblume'],
+  ['#6fd0f0', 'Eisblau'], ['#6fdcb8', 'Minze'], ['#b9dc6a', 'Limette'], ['#f5d94e', 'Sonne']];
+// Colours of Melody 3 → their closest match; the old default violet becomes the new default.
+const OLD_ACCENTS = { '#8b5cf6': '#ffb454', '#6366f1': '#c3a2ff', '#3b82f6': '#8fb0ff', '#06b6d4': '#6fd0f0', '#14b8a6': '#6fdcb8',
+  '#22c55e': '#b9dc6a', '#eab308': '#f5d94e', '#f97316': '#ffb454', '#ef4444': '#ff8a70', '#ec4899': '#ff8fb8' };
 const UI_KEY = 'melody.ui';
 const ui = (() => {
+  const base = { theme: 'dark', accent: ACCENTS[0][0] };
   try {
-    return { theme: 'dark', accent: '#8b5cf6', ...JSON.parse(localStorage.getItem(UI_KEY) || '{}') };
+    const saved = { ...base, ...JSON.parse(localStorage.getItem(UI_KEY) || '{}') };
+    return { ...saved, accent: OLD_ACCENTS[saved.accent] || saved.accent };
   } catch {
-    return { theme: 'dark', accent: '#8b5cf6' };
+    return base;
   }
 })();
 const saveUi = () => localStorage.setItem(UI_KEY, JSON.stringify(ui));
@@ -168,6 +176,7 @@ function render() {
   parseRoute();
   const { view } = state.route;
   const fn = VIEWS[view] || viewHome;
+  document.body.dataset.view = view;
   state.lists = {};
   const main = $('#main');
   main.innerHTML = fn();
@@ -322,24 +331,18 @@ function viewHome() {
   const h = new Date().getHours();
   const greet = h < 5 ? 'Gute Nacht' : h < 11 ? 'Guten Morgen' : h < 17 ? 'Hallo' : h < 22 ? 'Guten Abend' : 'Gute Nacht';
   const total = state.tracks.reduce((s, t) => s + (t.duration || 0), 0);
-  const plays = state.tracks.reduce((s, t) => s + (t.plays || 0), 0);
   const recent = state.tracks.filter((t) => t.lastPlayed).sort((a, b) => b.lastPlayed - a.lastPlayed).slice(0, 15);
   const added = [...state.tracks].sort((a, b) => b.addedAt - a.addedAt).slice(0, 15);
   const albs = albums();
   return `
     <h1>${greet}</h1>
-    <div class="stats">
-      <div class="stat"><b>${state.tracks.length}</b><span>Titel</span></div>
-      <div class="stat"><b>${albs.length}</b><span>Alben</span></div>
-      <div class="stat"><b>${artists().length}</b><span>Künstler</span></div>
-      <div class="stat"><b>${fmtLong(total)}</b><span>Musik</span></div>
-      <div class="stat"><b>${plays}</b><span>Wiedergaben</span></div>
-    </div>
+    <p class="sub">${plural(state.tracks.length, 'Titel', 'Titel')} von ${plural(artists().length, 'Künstler', 'Künstlern')}, zusammen ${fmtLong(total)} Musik.</p>
     ${MODES_HTML()}
+    ${recent.length ? `<h2>Zuletzt gehört</h2>${trackCards(recent)}` : ''}
     <section class="ai-banner">
-      <div><span class="ai-badge">${icon('sparkle')} KI</span><h2>Wonach ist dir gerade?</h2>
+      <div><h2>Wonach ist dir gerade?</h2>
         <p>Melody kennt deinen Geschmack und stellt dir in Sekunden den passenden Mix zusammen.</p></div>
-      <div class="tabs">${Object.entries(MOODS).slice(0, 6).map(([name, m]) => `<button class="chip" data-action="ai-mood" data-mood="${name}">${m.emoji} ${name}</button>`).join('')}</div>
+      <div class="tabs">${Object.entries(MOODS).slice(0, 6).map(([name, m]) => `<button class="chip" data-action="ai-mood" data-mood="${name}">${name}</button>`).join('')}</div>
     </section>
     <div id="home-catalog"></div>
     ${audiusHome()}
@@ -351,7 +354,6 @@ function viewHome() {
       return `<button class="mix" style="--c1:${m.c[0]};--c2:${m.c[1]}" data-action="mix" data-mix="${m.id}" ${n ? '' : 'disabled'}>
         ${icon(m.icon)}<div><div class="t">${m.title}</div><div class="a">${n ? m.desc : 'Noch leer'}</div></div></button>`;
     }).join('')}</div>
-    ${recent.length ? `<h2>Zuletzt gehört</h2>${trackCards(recent)}` : ''}
     <h2>Neu in deiner Bibliothek</h2>${trackCards(added)}
     <h2>Alben <button class="chip" data-action="nav" data-view="library" data-param="albums">Alle anzeigen</button></h2>
     ${albumCards(albs.slice(0, 15), true)}
@@ -565,8 +567,6 @@ function viewRadio() {
 }
 
 // ---------- Settings ----------
-const ACCENTS = ['#8b5cf6', '#6366f1', '#3b82f6', '#06b6d4', '#14b8a6', '#22c55e', '#eab308', '#f97316', '#ef4444', '#ec4899'];
-
 function viewSettings() {
   const s = player.settings;
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
@@ -582,8 +582,8 @@ function viewSettings() {
       <div class="setting"><span>Design</span><div class="row" role="group" aria-label="Design">
         ${[['dark', 'Dunkel'], ['light', 'Hell'], ['auto', 'System']].map(([v, l]) => `<button class="chip${ui.theme === v ? ' on' : ''}" data-action="theme" data-theme="${v}" aria-pressed="${ui.theme === v}">${l}</button>`).join('')}
       </div></div>
-      <div class="setting"><span>Akzentfarbe</span><div class="swatches" role="group" aria-label="Akzentfarbe">
-        ${ACCENTS.map((c) => `<button class="swatch${ui.accent === c ? ' on' : ''}" style="--c:${c}" data-action="accent" data-color="${c}" aria-label="Farbe ${c}" aria-pressed="${ui.accent === c}"></button>`).join('')}
+      <div class="setting"><span>Lichtfarbe</span><div class="swatches" role="group" aria-label="Lichtfarbe">
+        ${ACCENTS.map(([c, name]) => `<button class="swatch${ui.accent === c ? ' on' : ''}" style="--c:${c}" data-action="accent" data-color="${c}" aria-label="${name}" title="${name}" aria-pressed="${ui.accent === c}"></button>`).join('')}
       </div></div>
     </div>
     <div class="panel" id="a11y-panel"><h3>${icon('accessibility')} Barrierefreiheit</h3>
@@ -638,7 +638,7 @@ function applyTheme() {
   document.documentElement.dataset.theme = ui.theme;
   document.documentElement.style.setProperty('--accent', ui.accent);
   const dark = ui.theme === 'dark' || (ui.theme === 'auto' && !matchMedia('(prefers-color-scheme: light)').matches);
-  $('meta[name=theme-color]').content = dark ? '#08080d' : '#f4f3fa';
+  $('meta[name=theme-color]').content = dark ? '#17111e' : '#e6e2e9';
 }
 
 function sheetHead(t) {

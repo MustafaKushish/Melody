@@ -1,5 +1,5 @@
 // Visual effects: colours taken from the cover, the record and beat glow of the full-screen player,
-// and the "now playing" state the rest of the app reacts to (ambient background, mini equalizers).
+// and the "now playing" state the rest of the app reacts to (play keys, mini equalizers).
 import { player } from './player.js';
 import { $, hue, coverUrl } from './core.js';
 import { catalogEntry } from './catalog.js';
@@ -10,7 +10,7 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches || 
 // ---------- Colours from the cover ----------
 const colorCache = new Map();
 const hsl = (h, s, l) => `hsl(${Math.round(h)} ${Math.round(s)}% ${Math.round(l)}%)`;
-const fromHue = (h) => [hsl(h, 72, 52), hsl(h + 48, 70, 46), hsl(h - 40, 62, 34)];
+const fromHue = (h) => [hsl(h, 72, 52), hsl(h + 48, 70, 46), hsl(h, 62, 26)];
 
 function rgbToHsl(r, g, b) {
   r /= 255; g /= 255; b /= 255;
@@ -48,7 +48,7 @@ function paletteOf(img) {
   };
   const a = col(top[0], 38, 60);
   const b = top[1] && top[1].w > top[0].w * 0.18 ? col(top[1], 34, 58) : [a[0] + 42, a[1], a[2] - 6];
-  const d = [a[0] - 30, Math.min(a[1], 70), 22];
+  const d = [a[0], Math.min(a[1], 70), 22];
   // a mostly grey cover gets calmer colours
   if (grey > 900) { a[1] = Math.min(a[1], 45); b[1] = Math.min(b[1], 45); }
   return [hsl(...a), hsl(...b), hsl(...d)];

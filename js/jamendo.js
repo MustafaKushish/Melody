@@ -129,7 +129,6 @@ const note = `<p class="aud-note">${icon('waves')}<span>Musik von <a href="https
 
 export function viewJamendo() {
   return `<div class="aud-hero">
-      <div class="kind">${icon('waves')} Jamendo Musik</div>
       <h1>Jamendo Katalog</h1>
       <p class="sub">Entdecke über 600.000 freie, lizenzfreie Tracks für Streaming & Inspiration.</p>
       <form data-form="jamendo-search" role="search"><label class="search">${icon('search')}<input class="input" id="jam-q" type="search" placeholder="Song, Artist oder Stimmung auf Jamendo suchen …" autocomplete="off" enterkeyhint="search"></label></form>

@@ -188,7 +188,7 @@ export function viewDiscover() {
   }).join('');
   const total = catalog.reduce((s, c) => s + (c.size || 0), 0);
   return `<section class="hero discover-hero">
-      <div><div class="kind">Melody Katalog</div><h1>Entdecken</h1>
+      <div><h1>Entdecken</h1>
       <p class="sub">Streamen oder herunterladen und offline hören – im Flugzeug, in der U-Bahn, überall.</p>
       <div class="hero-actions">
         <button class="btn btn-primary" data-action="cat-play" data-key="all" data-index="0">${icon('play')}Alle abspielen</button>

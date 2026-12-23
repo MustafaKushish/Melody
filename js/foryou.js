@@ -152,7 +152,7 @@ export function viewForYou() {
       <input class="input plain" name="prompt" placeholder="z. B. „Etwas für einen sonnigen Sonntagmorgen“" value="${esc(ai.prompt)}" maxlength="300" autocomplete="off" aria-label="Stimmung oder Musikwunsch">
       <button class="btn btn-primary" ${ai.loading ? 'disabled' : ''}>${ai.loading ? 'Wird erstellt …' : 'Mix erstellen'}</button>
     </form>
-    <div class="tabs moods">${Object.entries(MOODS).map(([name, m]) => `<button class="chip${ai.mood === name ? ' on' : ''}${!ai.result && name === suggestion ? ' suggest' : ''}" data-action="ai-mood" data-mood="${name}">${m.emoji} ${name}</button>`).join('')}</div>
+    <div class="tabs moods">${Object.entries(MOODS).map(([name, m]) => `<button class="chip${ai.mood === name ? ' on' : ''}${!ai.result && name === suggestion ? ' suggest' : ''}" data-action="ai-mood" data-mood="${name}">${name}</button>`).join('')}</div>
     <div id="ai-result">${state.tracks.length ? resultHTML() : '<div class="empty">Importiere zuerst Musik, damit Melody deinen Geschmack kennenlernt.</div>'}</div>`;
 }
 

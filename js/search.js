@@ -212,7 +212,7 @@ function browseHTML() {
     <h2>Alles entdecken</h2>
     <div class="browse">${tiles.map(([a, v, l, ic, c1, c2]) => `<button class="browse-tile" style="--c1:${c1};--c2:${c2}" data-action="${a}"${v ? ` data-view="${v}"` : ''}><b>${l}</b>${icon(ic)}</button>`).join('')}</div>
     <h2>Stimmungen</h2>
-    <div class="tabs">${Object.entries(MOODS).map(([n, m]) => `<button class="chip" data-action="ai-mood" data-mood="${n}">${m.emoji} ${n}</button>`).join('')}</div>
+    <div class="tabs">${Object.entries(MOODS).map(([n, m]) => `<button class="chip" data-action="ai-mood" data-mood="${n}">${n}</button>`).join('')}</div>
     ${genres.length ? `<h2>Deine Genres</h2><div class="tabs">${genres.map((g) => `<button class="chip" data-action="sr-recent" data-q="${esc(g)}">${esc(g)}</button>`).join('')}</div>` : ''}`;
 }
 

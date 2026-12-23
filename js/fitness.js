@@ -13,12 +13,12 @@ import {
 } from './trainer.js';
 
 export const WORKOUTS = {
-  kraft: { name: 'Krafttraining', emoji: '🏋️', bpm: [95, 135], sound: 'Melody Bass', timer: 'rest', desc: 'Trainer mit Plan, Sätzen & Tipps', c: ['#ef4444', '#7c2d12'] },
-  hiit: { name: 'HIIT', emoji: '🔥', bpm: [124, 180], sound: 'Melody Party', timer: 'interval', work: 30, rest: 30, rounds: 10, desc: '30 s Vollgas, 30 s Pause · 10 Runden', c: ['#f97316', '#be123c'] },
-  tabata: { name: 'Tabata', emoji: '⚡', bpm: [126, 180], sound: 'Melody Party', timer: 'interval', work: 20, rest: 10, rounds: 8, desc: '20 s / 10 s · 8 Runden · 4 Minuten', c: ['#eab308', '#c2410c'] },
-  laufen: { name: 'Laufen', emoji: '🏃', bpm: [135, 185], sound: 'Melody Signature', timer: 'run', desc: 'Musik passend zu deinem Schritt-Tempo', c: ['#22c55e', '#0e7490'] },
-  cardio: { name: 'Cardio & Spinning', emoji: '🚴', bpm: [115, 140], sound: 'Melody Party', timer: 'watch', desc: 'Gleichmäßiger Beat für Ausdauer', c: ['#06b6d4', '#4338ca'] },
-  yoga: { name: 'Yoga & Dehnen', emoji: '🧘', bpm: [0, 100], sound: 'Melody Chill', timer: 'watch', desc: 'Ruhige Musik, weicher Klang', c: ['#a78bfa', '#334155'] },
+  kraft: { name: 'Krafttraining', icon: 'fitness', bpm: [95, 135], sound: 'Melody Bass', timer: 'rest', desc: 'Trainer mit Plan, Sätzen & Tipps', c: ['#ef4444', '#7c2d12'] },
+  hiit: { name: 'HIIT', icon: 'flame', bpm: [124, 180], sound: 'Melody Party', timer: 'interval', work: 30, rest: 30, rounds: 10, desc: '30 s Vollgas, 30 s Pause · 10 Runden', c: ['#f97316', '#be123c'] },
+  tabata: { name: 'Tabata', icon: 'bolt', bpm: [126, 180], sound: 'Melody Party', timer: 'interval', work: 20, rest: 10, rounds: 8, desc: '20 s / 10 s · 8 Runden · 4 Minuten', c: ['#eab308', '#c2410c'] },
+  laufen: { name: 'Laufen', icon: 'run', bpm: [135, 185], sound: 'Melody Signature', timer: 'run', desc: 'Musik passend zu deinem Schritt-Tempo', c: ['#22c55e', '#0e7490'] },
+  cardio: { name: 'Cardio & Spinning', icon: 'bike', bpm: [115, 140], sound: 'Melody Party', timer: 'watch', desc: 'Gleichmäßiger Beat für Ausdauer', c: ['#06b6d4', '#4338ca'] },
+  yoga: { name: 'Yoga & Dehnen', icon: 'yoga', bpm: [0, 100], sound: 'Melody Chill', timer: 'watch', desc: 'Ruhige Musik, weicher Klang', c: ['#a78bfa', '#334155'] },
 };
 
 const HIST_KEY = 'melody.workouts';
@@ -439,7 +439,7 @@ function pickerHTML() {
       ${trainer}
       <div class="ft-grid">${Object.entries(WORKOUTS).map(([k, w]) => `
         <button class="ft-card" style="--c1:${w.c[0]};--c2:${w.c[1]}" data-action="fit-start" data-w="${k}">
-          <span class="ft-emoji">${w.emoji}</span><b>${w.name}</b><span>${k === 'kraft' && !plan ? 'Ohne Plan: Übungen frei wählen' : w.desc}</span>
+          <span class="ft-emoji">${icon(w.icon)}</span><b>${w.name}</b><span>${k === 'kraft' && !plan ? 'Ohne Plan: Übungen frei wählen' : w.desc}</span>
           <small>${w.bpm[0] ? `${w.bpm[0]}–${w.bpm[1]} BPM` : 'bis 100 BPM'}</small></button>`).join('')}</div>
       ${h.length ? `<h2>Letzte Trainings</h2><div class="ft-hist">${h.slice(0, 5).map((x) => `<div><b>${esc(x.name)}</b><span>${fmtDay(x.at)} · ${Math.round(x.secs / 60)} Min. · ${plural(x.songs, 'Song', 'Songs')}${x.rounds ? ` · ${x.rounds} Runden` : ''}${x.sets ? ` · ${x.sets} Sätze` : ''}${x.vol ? ` · ${fmtKg(x.vol)} kg bewegt` : ''}</span></div>`).join('')}</div>` : ''}
     </div>`;
@@ -603,7 +603,7 @@ function intervalSetupHTML() {
 function sessionHTML() {
   const w = F.w;
   const trainer = w.timer === 'rest';
-  return `<header class="ft-head">${badge(w.emoji, F.tr?.dayName ? esc(F.tr.dayName) : w.name)}
+  return `<header class="ft-head">${badge(icon(w.icon), F.tr?.dayName ? esc(F.tr.dayName) : w.name)}
       <span class="ft-elapsed" id="ft-elapsed">0:00</span>
       ${trainer ? `<button class="btn ft-finish" data-action="fit-stop">${icon('check')} Beenden</button>` : `<button class="icon-btn" data-action="fit-stop" aria-label="Training beenden">${icon('close')}</button>`}</header>
     <div class="ft-status" id="ft-status" hidden></div>
