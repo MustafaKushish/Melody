@@ -20,6 +20,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # Die Tests zu Tempo und Song-Erkennung wandeln Audio mit ffmpeg um
+      - name: ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - name: Abhängigkeiten
         working-directory: server
         run: npm ci
