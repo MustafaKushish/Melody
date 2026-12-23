@@ -6,6 +6,8 @@ Melody ist eine Musik-App für **iPhone, iPad, Android, Windows, macOS und Linux
 
 ## ✨ Funktionen
 
+> **Neu in Melody 4.0:** Komplett neues Design. Melody sieht aus und fühlt sich an wie ein edles Hi-Fi-Gerät: echte Tasten statt flacher Knöpfe, eine warme Lichtfarbe statt bunter Verläufe, eine eigene Schrift und eine dunkle und eine silberne Ausführung.
+>
 > **Neu in Melody 3.5:** Neues Design mit Glas-Flächen und Animationen, ein Player mit Schallplatte und Farben aus dem Cover, und im Fitness-Modus überlappt nichts mehr.
 >
 > **Neu in Melody 3.2:** Freie Musik von Audius – tausende Songs kostenlos streamen.
@@ -124,10 +126,15 @@ Melody ist eine Musik-App für **iPhone, iPad, Android, Windows, macOS und Linux
 - Titel, Künstler, Album, Jahr und Genre lassen sich jederzeit ändern. Titel mit arabischer, persischer oder hebräischer Schrift werden richtig herum angezeigt.
 
 ### 🎨 Design & Player
-- **Der Player:** Hinter dem Cover liegt eine Schallplatte, die beim Abspielen herausfährt und sich dreht (mit dem Cover als Etikett). Hintergrund, Glühen, Fortschrittsbalken und Visualizer nehmen die Farben des Covers an und blenden beim Songwechsel weich über.
-- **Im Takt:** Mit Klangeffekten (Computer, Android) pulsiert das Glühen unter dem Cover mit dem Bass. Ohne Web Audio (iPhone) pulsiert es im Tempo des Songs, wenn es bekannt ist.
+- **Der Player:** Hinter dem Cover liegt eine Schallplatte, die beim Abspielen herausfährt und sich dreht (mit dem Cover als Etikett). Hintergrund, Tasten, Fortschrittsbalken und Visualizer nehmen die Farben des Covers an und blenden beim Songwechsel weich über.
 - Neues Cover kommt beim Wischen von der Seite herein, beim Pausieren tritt es einen Schritt zurück und die Platte fährt wieder hinein. Auf großen Bildschirmen steht das Cover links, alles andere rechts.
-- Überall: ein ruhig fließender Farbhintergrund, Glas-Flächen, eine schwebende Player-Leiste mit kleinem Equalizer, Karten mit Lichtstreifen beim Darüberfahren und Seiten, die gestaffelt hereingleiten. Beim gerade laufenden Song zeigt die Liste einen Equalizer statt der Nummer.
+- **Tasten:** Erhöht heißt „drückbar“, eingerastet und beleuchtet heißt „an“. Die Abspieltaste bleibt gedrückt, solange Musik läuft, wie bei einem Kassettendeck. Das gilt überall: Player, Fahrer-, Fitness-, Party- und Kinder-Modus.
+- **Hüllen:** Alle Songs aus dem Melody-Katalog und der Podcast haben eigene, gezeichnete Cover (`tools/build-covers.cjs`). Beim laufenden Song schaut überall die Schallplatte aus der Hülle.
+- **Eine Farbe pro Bereich:** Fahren, Party, Fitness, Kinder, Podcasts und Radio haben auf jeder Seite dieselbe Farbe.
+- **Sound-Studio:** Pegelanzeige wie an einer Anlage; Regler mit Nullpunkt in der Mitte leuchten von der Mitte aus.
+- **Lichtfarbe:** In den Einstellungen gibt es neun Farben für die beleuchteten Tasten. Alle sind hell genug für dunkle Schrift.
+- Beim gerade laufenden Song zeigt die Liste einen Equalizer statt der Nummer.
+- Schrift: Archivo (SIL Open Font License, `css/fonts/`), liegt in der App und funktioniert offline.
 - „Bewegung reduzieren“ (System) und der ruhige Modus in Melody schalten alle Animationen ab.
 
 ### 📱 Für jedes Gerät angepasst
@@ -258,6 +265,9 @@ Wichtig für den Betrieb:
 4. Immer **HTTPS** verwenden.
 5. Melody Connect nutzt eine dauerhafte Verbindung (`/api/connect/stream`). Bei nginx sorgt der Header `X-Accel-Buffering: no` automatisch dafür, dass nichts gepuffert wird; ein `proxy_read_timeout` von mindestens 60 s genügt (der Server sendet alle 25 s ein Lebenszeichen). Bei mehreren Server-Instanzen müssen alle Geräte eines Kontos auf derselben Instanz landen (Sticky Sessions) oder die Verbindungen über Redis verteilt werden.
 
+### Admin-Konto
+`MELODY_ADMIN_EMAIL` und `MELODY_ADMIN_PASSWORD` (mindestens 8 Zeichen) als geheime Umgebungsvariablen setzen und den Server neu starten. Das Konto ist ohne Abo unbegrenzt freigeschaltet, darf die Admin-Schnittstellen nutzen und wird bei jedem Start wieder angelegt, auch nach einem Datenverlust im kostenlosen Render-Plan. Passwort ändern: Variable ändern und neu starten. Das Passwort nie in den Code oder ins Repository schreiben. In der Version ohne Server (GitHub Pages, Windows-Programm) gibt es kein Admin-Konto.
+
 ### Stripe einrichten
 1. Konto auf [stripe.com](https://stripe.com) anlegen und den geheimen Schlüssel als `STRIPE_SECRET_KEY` hinterlegen.
 2. Webhook anlegen: `https://deine-domain/api/stripe/webhook` mit den Events `checkout.session.completed`, `checkout.session.async_payment_succeeded` (Gutscheine per SEPA), `invoice.paid`, `customer.subscription.created`, `customer.subscription.updated` und `customer.subscription.deleted`. Das Signing Secret wird zu `STRIPE_WEBHOOK_SECRET`.
@@ -309,7 +319,7 @@ Studios brauchen für Musik über Lautsprecher eine **GEMA-Lizenz für öffentli
 ## 🗂 Aufbau
 
 ```
-index.html, css/, icons/   App-Oberfläche (PWA, offline-fähig); css/design.css: Design 3.5
+index.html, css/, icons/   App-Oberfläche (PWA, offline-fähig); css/design.css: Design 4 (Farben, Tasten, Flächen)
 js/app.js                  Ansichten: Start, Bibliothek, Playlists, Radio, Einstellungen
 js/account.js              Anmeldung, Abo-Auswahl, Gutscheine, Konto
 js/lyrics.js               Lyrics, Karaoke-Modus, Mikrofon, Mitsing-Quote
@@ -321,7 +331,7 @@ js/catalog.js, js/share.js Melody-Katalog, Downloads, geteilte Playlists
 js/drive.js, js/party.js   Fahrermodus (Karte, Navigation, Sprache), Party-Modus
 js/drive-music.js          Musikwünsche per Sprache, Funkloch-Erkennung im Fahrermodus
 js/fitness.js, js/bpm.js   Fitness-Modus, Tempo-Erkennung
-js/fx.js                   Cover-Farben, Schallplatte und Takt-Glühen des Players
+js/fx.js                   Cover-Farben, und Schallplatte des Players
 js/trainer.js              Fitness-Trainer: Übungen, Pläne, Tipps, Steigerung
 js/recognize.js            Song erkennen (js/fingerprint.js: Audio-Fingerabdruck)
 js/podcasts.js             Podcasts & Hörbücher

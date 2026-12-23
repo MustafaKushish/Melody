@@ -225,9 +225,9 @@ export function setFeedback(exId, set, done, sug, log, { goal = 'muskel', custom
   const repsBefore = bestReps(exId, log, now);
   const doneBest = Math.max(0, ...done.map((s) => e1rm(s.kg, s.reps)));
   if (set.kg > 0 && bestBefore > 0 && e1rm(set.kg, set.reps) > Math.max(bestBefore, doneBest) + 0.01) {
-    msgs.push({ t: 'pr', text: `Neuer Rekord! Geschätzte Maximalkraft jetzt ${fmtKg(Math.round(e1rm(set.kg, set.reps) * 2) / 2)} kg 🎉` });
+    msgs.push({ t: 'pr', text: `Neuer Rekord! Geschätzte Maximalkraft jetzt ${fmtKg(Math.round(e1rm(set.kg, set.reps) * 2) / 2)} kg` });
   } else if (!set.kg && repsBefore > 0 && set.reps > Math.max(repsBefore, ...done.map((s) => s.reps))) {
-    msgs.push({ t: 'pr', text: `Neuer Rekord: ${set.reps} ${unitLabel(ex)} 🎉` });
+    msgs.push({ t: 'pr', text: `Neuer Rekord: ${set.reps} ${unitLabel(ex)}` });
   }
   if (set.rir === 0 && n === 1 && sug.sets > 1) {
     msgs.push({ t: 'warn', text: 'Schon im ersten Satz am Limit. Lass 1–2 Wiederholungen „im Tank“ – so schaffst du alle Sätze und erholst dich schneller.' });
@@ -352,7 +352,7 @@ export function checkPlan(plan, { level = 'neu', custom = {} } = {}) {
   const pw = plan.perWeek || plan.days.length;
   if (pw >= 7) w.push({ t: 'warn', text: 'Jeden Tag Krafttraining ist zu viel. Plane mindestens 1–2 Ruhetage pro Woche ein.' });
   else if (level === 'neu' && pw > 4) w.push({ t: 'tip', text: `Für den Einstieg reichen 2–4 Einheiten pro Woche. Erholung ist Teil des Trainings.` });
-  if (!w.length) w.push({ t: 'ok', text: 'Der Plan ist ausgewogen. 👍' });
+  if (!w.length) w.push({ t: 'ok', text: 'Der Plan ist ausgewogen.' });
   return w;
 }
 

@@ -1,7 +1,8 @@
 // Melody catalog: songs streamed from the server, downloadable for offline listening.
 import { db } from './db.js';
 import { icon } from './icons.js';
-import { $, esc, toast, state, hooks, getTrack, plural, fmt } from './core.js';
+import { player } from './player.js';
+import { $, esc, toast, state, hooks, getTrack, plural, fmt, skeleton } from './core.js';
 
 const CACHE_KEY = 'melody.catalog';
 let catalog = null;
@@ -67,6 +68,24 @@ export async function ensureTrack(c) {
   return t;
 }
 
+// Melody 4 brought new sleeves. Songs added earlier carry the old picture; it is recognised by its exact size,
+// so a cover somebody chose for themselves is never touched.
+const OLD_SLEEVES = { sonnenaufgang: 32651, nachtfahrt: 38097, regentropfen: 35543, sommerwind: 30378, energie: 31164, gipfelglueck: 35741 };
+export async function refreshSleeves() {
+  let n = 0;
+  for (const t of state.tracks) {
+    if (t.source !== 'catalog' || !t.cover || t.cover.size !== OLD_SLEEVES[t.catalogId]) continue;
+    const cover = await fetchBlob(`catalog/${t.catalogId}.jpg`).catch(() => null);
+    if (!cover || cover.size === t.cover.size) continue;
+    t.cover = cover;
+    const url = state.covers.get(t.id);
+    if (url) { URL.revokeObjectURL(url); state.covers.delete(t.id); }
+    await db.put('tracks', t);
+    n++;
+  }
+  return n;
+}
+
 export async function ensureTracks(entries) {
   const out = [];
   for (const c of entries) out.push(await ensureTrack(c));
@@ -127,7 +146,7 @@ export async function download(tracks) {
       updateRow(t.id);
     }
   }
-  if (ok) toast(`${plural(ok, 'Titel', 'Titel')} offline verfügbar ✓`);
+  if (ok) toast(`${plural(ok, 'Titel', 'Titel')} offline verfügbar`);
   hooks.rerender();
 }
 
@@ -163,7 +182,7 @@ function updateRow(id) {
 // ---------- View: Entdecken ----------
 export function catalogCards(list, key) {
   return `<div class="scroller">${list.map((c, i) => `
-    <button class="card" data-action="cat-play" data-index="${i}" data-key="${key}">
+    <button class="card${player.currentId === catalogId(c.id) ? ' current' : ''}" data-id="${catalogId(c.id)}" data-action="cat-play" data-index="${i}" data-key="${key}">
       <div class="cover md"><img src="catalog/${esc(c.cover)}" alt="" loading="lazy"></div>
       <div class="t">${esc(c.title)}</div><div class="a">${esc(c.artist)}</div>
     </button>`).join('')}</div>`;
@@ -172,7 +191,7 @@ export function catalogCards(list, key) {
 export function viewDiscover() {
   if (!catalog) {
     loadCatalog().then(() => { if (state.route.view === 'discover') hooks.render(); });
-    return '<h1>Entdecken</h1><div class="empty">Katalog wird geladen …</div>';
+    return `<h1>Entdecken</h1>${skeleton()}`;
   }
   if (!catalog.length) return `<h1>Entdecken</h1><div class="empty">Der Katalog ist gerade nicht erreichbar${navigator.onLine ? '' : ' (offline)'}.</div>`;
   const rows = catalog.map((c, i) => {
@@ -188,7 +207,7 @@ export function viewDiscover() {
   }).join('');
   const total = catalog.reduce((s, c) => s + (c.size || 0), 0);
   return `<section class="hero discover-hero">
-      <div><div class="kind">Melody Katalog</div><h1>Entdecken</h1>
+      <div><h1>Entdecken</h1>
       <p class="sub">Streamen oder herunterladen und offline hören – im Flugzeug, in der U-Bahn, überall.</p>
       <div class="hero-actions">
         <button class="btn btn-primary" data-action="cat-play" data-key="all" data-index="0">${icon('play')}Alle abspielen</button>
@@ -196,7 +215,7 @@ export function viewDiscover() {
       </div></div></section>
     ${catalogCards(catalog, 'all')}
     <h2>Alle Songs</h2><div class="tracks">${rows}</div>
-    <p class="muted small">Demo-Katalog: Diese Songs wurden eigens für Melody komponiert. Lyrics zum Mitsingen sind dabei 🎤</p>`;
+    <p class="muted small">Demo-Katalog: Diese Songs wurden eigens für Melody komponiert. Lyrics zum Mitsingen sind dabei.</p>`;
 }
 
 export const catalogActions = {

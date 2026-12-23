@@ -273,7 +273,7 @@ function renderMiss() {
 export function handleCommand(text) {
   const t = text.toLowerCase().trim();
   let m;
-  toast(`🎙 „${text}“`);
+  toast(`„${text}“`);
   if ((m = t.match(/^(?:navigier\w*|fahr\w*|route|bring mich|navigation)\s+(?:nach|zu|zur|zum|bis)\s+(.+)$/))) return searchAndRoute(m[1]);
   if (/navigation (beenden|stoppen|abbrechen)|route (beenden|abbrechen)/.test(t)) { endRoute(); speak('Navigation beendet.'); return; }
   // Before the short commands: "Spiel Don't Stop Me Now" must not stop the music.
@@ -646,7 +646,7 @@ export async function openDrive() {
   await initMap();
   if (!localStorage.getItem('melody.driveHint')) {
     try { localStorage.setItem('melody.driveHint', '1'); } catch { /* ignore */ }
-    toast('Sicher fahren: Während der Fahrt bedienst du Melody per Sprache 🎙');
+    toast('Sicher fahren: Während der Fahrt bedienst du Melody per Sprache.');
   }
 }
 

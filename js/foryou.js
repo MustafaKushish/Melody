@@ -5,14 +5,14 @@ import { icon, hydrateIcons } from './icons.js';
 import { $, esc, toast, state, go, hooks, getTrack, plural } from './core.js';
 
 export const MOODS = {
-  'Gute Laune': { emoji: '☀️', words: ['laune', 'happy', 'fröhlich', 'glücklich', 'sonne', 'sommer', 'gut drauf'], genres: ['pop', 'dance', 'funk', 'disco', 'reggae', 'schlager', 'indie', 'soul'], preset: 'Melody Signature', radio: ['pop', 'feelgood'], title: 'Gute-Laune-Mix', msg: 'Sonne im Ohr – diese Songs heben deine Stimmung.' },
-  Workout: { emoji: '💪', words: ['sport', 'workout', 'training', 'laufen', 'joggen', 'gym', 'power', 'fitness'], genres: ['electronic', 'edm', 'dance', 'hip hop', 'hip-hop', 'rap', 'rock', 'metal', 'techno', 'house'], preset: 'Melody Bass', radio: ['workout', 'dance'], title: 'Power-Workout', msg: 'Volle Energie: Beats, die dich antreiben.' },
-  Fokus: { emoji: '🎯', words: ['fokus', 'konzentr', 'arbeit', 'lernen', 'study', 'focus', 'büro'], genres: ['classical', 'klassik', 'ambient', 'instrumental', 'lofi', 'jazz', 'piano', 'soundtrack'], preset: 'Melody Klar', radio: ['lofi', 'ambient'], title: 'Fokus-Modus', msg: 'Ruhig und klar – perfekt zum Konzentrieren.' },
-  Entspannen: { emoji: '🌙', words: ['entspann', 'chill', 'ruhig', 'relax', 'abend', 'schlaf', 'müde', 'runterkommen'], genres: ['chill', 'ambient', 'acoustic', 'jazz', 'soul', 'lofi', 'folk', 'klassik', 'classical'], preset: 'Melody Chill', radio: ['chillout', 'ambient'], title: 'Zeit zum Durchatmen', msg: 'Lehn dich zurück – sanfte Klänge für den Feierabend.' },
-  Party: { emoji: '🎉', words: ['party', 'feiern', 'tanzen', 'club', 'wochenende', 'disco'], genres: ['dance', 'house', 'edm', 'electronic', 'hip hop', 'pop', 'disco', 'techno', 'latin', 'reggaeton'], preset: 'Melody Party', radio: ['dance', 'party'], title: 'Party-Start', msg: 'Lauter machen! Die Tanzfläche gehört dir.' },
-  Mitsingen: { emoji: '🎤', words: ['singen', 'mitsingen', 'karaoke', 'hits', 'klassiker', 'hymne'], genres: ['pop', 'schlager', 'rock', 'musical', 'soul'], preset: 'Melody Klar', radio: ['hits', 'pop'], title: 'Mitsing-Hits', msg: 'Deine Lieblingssongs zum Lautmitsingen – Lyrics sind dabei.' },
-  Roadtrip: { emoji: '🚗', words: ['auto', 'fahrt', 'roadtrip', 'reise', 'urlaub', 'unterwegs'], genres: ['rock', 'pop', 'indie', 'country', 'alternative', 'classic rock'], preset: 'Melody Live', radio: ['rock', 'classic rock'], title: 'Roadtrip', msg: 'Fenster runter, Musik an – ab auf die Straße.' },
-  Regentag: { emoji: '🌧️', words: ['regen', 'traurig', 'melanchol', 'herbst', 'nachdenk', 'grau'], genres: ['indie', 'acoustic', 'singer', 'folk', 'soul', 'blues', 'piano'], preset: 'Melody Chill', radio: ['acoustic', 'indie'], title: 'Regentag', msg: 'Für graue Tage: ehrlich, warm, ein bisschen nachdenklich.' },
+  'Gute Laune': { icon: 'sun', c: '#d79a1c', words: ['laune', 'happy', 'fröhlich', 'glücklich', 'sonne', 'sommer', 'gut drauf'], genres: ['pop', 'dance', 'funk', 'disco', 'reggae', 'schlager', 'indie', 'soul'], preset: 'Melody Signature', radio: ['pop', 'feelgood'], title: 'Gute-Laune-Mix', msg: 'Sonne im Ohr – diese Songs heben deine Stimmung.' },
+  Workout: { icon: 'fitness', c: '#ec5f2c', words: ['sport', 'workout', 'training', 'laufen', 'joggen', 'gym', 'power', 'fitness'], genres: ['electronic', 'edm', 'dance', 'hip hop', 'hip-hop', 'rap', 'rock', 'metal', 'techno', 'house'], preset: 'Melody Bass', radio: ['workout', 'dance'], title: 'Power-Workout', msg: 'Volle Energie: Beats, die dich antreiben.' },
+  Fokus: { icon: 'target', c: '#1698a0', words: ['fokus', 'konzentr', 'arbeit', 'lernen', 'study', 'focus', 'büro'], genres: ['classical', 'klassik', 'ambient', 'instrumental', 'lofi', 'jazz', 'piano', 'soundtrack'], preset: 'Melody Klar', radio: ['lofi', 'ambient'], title: 'Fokus-Modus', msg: 'Ruhig und klar – perfekt zum Konzentrieren.' },
+  Entspannen: { icon: 'moon', c: '#6377cf', words: ['entspann', 'chill', 'ruhig', 'relax', 'abend', 'schlaf', 'müde', 'runterkommen'], genres: ['chill', 'ambient', 'acoustic', 'jazz', 'soul', 'lofi', 'folk', 'klassik', 'classical'], preset: 'Melody Chill', radio: ['chillout', 'ambient'], title: 'Zeit zum Durchatmen', msg: 'Lehn dich zurück – sanfte Klänge für den Feierabend.' },
+  Party: { icon: 'party', c: '#d8437f', words: ['party', 'feiern', 'tanzen', 'club', 'wochenende', 'disco'], genres: ['dance', 'house', 'edm', 'electronic', 'hip hop', 'pop', 'disco', 'techno', 'latin', 'reggaeton'], preset: 'Melody Party', radio: ['dance', 'party'], title: 'Party-Start', msg: 'Lauter machen! Die Tanzfläche gehört dir.' },
+  Mitsingen: { icon: 'mic', c: '#8f5fc4', words: ['singen', 'mitsingen', 'karaoke', 'hits', 'klassiker', 'hymne'], genres: ['pop', 'schlager', 'rock', 'musical', 'soul'], preset: 'Melody Klar', radio: ['hits', 'pop'], title: 'Mitsing-Hits', msg: 'Deine Lieblingssongs zum Lautmitsingen – Lyrics sind dabei.' },
+  Roadtrip: { icon: 'car', c: '#3f8f5a', words: ['auto', 'fahrt', 'roadtrip', 'reise', 'urlaub', 'unterwegs'], genres: ['rock', 'pop', 'indie', 'country', 'alternative', 'classic rock'], preset: 'Melody Live', radio: ['rock', 'classic rock'], title: 'Roadtrip', msg: 'Fenster runter, Musik an – ab auf die Straße.' },
+  Regentag: { icon: 'cloud', c: '#5f7f99', words: ['regen', 'traurig', 'melanchol', 'herbst', 'nachdenk', 'grau'], genres: ['indie', 'acoustic', 'singer', 'folk', 'soul', 'blues', 'piano'], preset: 'Melody Chill', radio: ['acoustic', 'indie'], title: 'Regentag', msg: 'Für graue Tage: ehrlich, warm, ein bisschen nachdenklich.' },
 };
 
 const ai = { prompt: '', mood: '', loading: false, result: null };
@@ -135,6 +135,12 @@ function renderResult() {
     el.innerHTML = resultHTML();
     hydrateIcons(el);
   }
+  const moods = $('#ai-moods');
+  if (moods) {
+    moods.innerHTML = moodsHTML();
+    const on = moods.querySelector('.chip.on');
+    if (on) on.parentElement.scrollLeft = on.offsetLeft - on.parentElement.offsetLeft - 16; // keep the chosen one in sight on phones
+  }
   const btn = $('.ai-ask button');
   if (btn) {
     btn.disabled = ai.loading;
@@ -142,9 +148,18 @@ function renderResult() {
   }
 }
 
-export function viewForYou() {
+// Before the first mix the moods are the page; afterwards they step back into one row.
+function moodsHTML() {
+  if (ai.result || ai.loading) {
+    return `<div class="tabs moods">${Object.keys(MOODS).map((name) => `<button class="chip${ai.mood === name ? ' on' : ''}" data-action="ai-mood" data-mood="${name}">${name}</button>`).join('')}</div>`;
+  }
   const h = new Date().getHours();
   const suggestion = h < 10 ? 'Gute Laune' : h < 17 ? 'Fokus' : h < 21 ? 'Roadtrip' : 'Entspannen';
+  return `<h2>Oder nach Stimmung</h2><div class="browse">${Object.entries(MOODS).map(([name, m]) => `
+    <button class="browse-tile" style="--c1:${m.c}" data-action="ai-mood" data-mood="${name}"><b>${name}</b>${name === suggestion ? '<small>Passt gerade</small>' : ''}${icon(m.icon)}</button>`).join('')}</div>`;
+}
+
+export function viewForYou() {
   return `<h1>Für dich</h1>
     <p class="sub">Sag Melody, wonach dir ist – die KI stellt aus deiner Musik den perfekten Mix zusammen und empfiehlt dir Neues.</p>
     <form class="ai-ask" data-form="ai">
@@ -152,7 +167,7 @@ export function viewForYou() {
       <input class="input plain" name="prompt" placeholder="z. B. „Etwas für einen sonnigen Sonntagmorgen“" value="${esc(ai.prompt)}" maxlength="300" autocomplete="off" aria-label="Stimmung oder Musikwunsch">
       <button class="btn btn-primary" ${ai.loading ? 'disabled' : ''}>${ai.loading ? 'Wird erstellt …' : 'Mix erstellen'}</button>
     </form>
-    <div class="tabs moods">${Object.entries(MOODS).map(([name, m]) => `<button class="chip${ai.mood === name ? ' on' : ''}${!ai.result && name === suggestion ? ' suggest' : ''}" data-action="ai-mood" data-mood="${name}">${m.emoji} ${name}</button>`).join('')}</div>
+    <div id="ai-moods">${moodsHTML()}</div>
     <div id="ai-result">${state.tracks.length ? resultHTML() : '<div class="empty">Importiere zuerst Musik, damit Melody deinen Geschmack kennenlernt.</div>'}</div>`;
 }
 
@@ -160,7 +175,6 @@ export const forYouActions = {
   'ai-mood': (el) => {
     if (state.route.view !== 'foryou') go('foryou');
     runMix('', el.dataset.mood);
-    document.querySelectorAll('[data-action=ai-mood]').forEach((c) => c.classList.toggle('on', c.dataset.mood === el.dataset.mood));
   },
   'ai-save': async () => {
     const r = ai.result;
@@ -187,7 +201,6 @@ export const forYouActions = {
 export const forYouForms = {
   ai: (form) => {
     const prompt = form.prompt.value.trim();
-    document.querySelectorAll('[data-action=ai-mood]').forEach((c) => c.classList.remove('on'));
     runMix(prompt, '');
   },
 };

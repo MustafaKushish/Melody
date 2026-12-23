@@ -6,6 +6,7 @@ import { db, now } from './db.js';
 import {
   HttpError, register, login, createSession, sessionCookie, userFromRequest, destroySession,
   publicAccount, deleteAccount, verifyPassword, rateLimit, getUser, applyStudent, decideStudent, pendingStudents,
+  isAdmin, ensureAdmin,
 } from './auth.js';
 import { pricing, checkout, portal, demoCancel, redeemVoucher, myVouchers, voucherForSession, webhook } from './billing.js';
 import { recommend, aiEnabled, MELODY_PRESETS } from './ai.js';
@@ -18,6 +19,7 @@ import crypto from 'node:crypto';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SECURE = PUBLIC_URL.startsWith('https://');
+ensureAdmin();
 
 // ---------- Routing ----------
 const routes = [];
@@ -65,6 +67,7 @@ route('POST', '/api/auth/logout', ({ req, res }) => {
 
 route('POST', '/api/account/delete', ({ req, body, res }) => {
   const u = authed(req);
+  if (isAdmin(u)) throw new HttpError(409, 'Das Admin-Konto kann nicht gelöscht werden.');
   if (!verifyPassword(String(body.password || ''), u.pass_hash)) throw new HttpError(401, 'Passwort ist falsch.');
   if (u.stripe_sub && ['active', 'trialing', 'past_due'].includes(u.sub_status) && !u.cancel_at_period_end) {
     throw new HttpError(409, 'Bitte kündige zuerst dein Abo unter „Abo verwalten“.');
@@ -83,6 +86,8 @@ route('POST', '/api/student/apply', ({ req, body }) => {
 });
 
 const admin = (req) => {
+  const u = userFromRequest(req);
+  if (u && isAdmin(u)) return;
   const token = String(req.headers.authorization || '').replace(/^Bearer /, '');
   const ok = ADMIN_TOKEN && token.length === ADMIN_TOKEN.length && crypto.timingSafeEqual(Buffer.from(token), Buffer.from(ADMIN_TOKEN));
   if (!ok) throw new HttpError(401, 'Nicht berechtigt.');
@@ -175,7 +180,7 @@ route('GET', '/api/presets/popular', () => {
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.json': 'application/json',
-  '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8',
+  '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8', '.woff2': 'font/woff2',
   '.mp3': 'audio/mpeg', '.jpg': 'image/jpeg', '.lrc': 'text/plain; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.xml': 'application/xml; charset=utf-8',
 };
 const PUBLIC_DIRS = new Set(['', 'css', 'js', 'icons', 'legal', 'catalog', 'vendor', 'podcasts']);

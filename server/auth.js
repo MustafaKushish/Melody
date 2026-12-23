@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { db, now } from './db.js';
-import { TRIAL_DAYS, SESSION_DAYS, PLANS } from './config.js';
+import { TRIAL_DAYS, SESSION_DAYS, PLANS, ADMIN_EMAIL, ADMIN_PASSWORD } from './config.js';
 
 const DAY = 86400000;
 const COOKIE = 'melody_session';
@@ -90,17 +90,39 @@ export function getUser(id) {
   return db.prepare('SELECT * FROM users WHERE id = ?').get(id);
 }
 
+// Both settings are required: with the address alone, whoever registers it first would become admin.
+const adminConfigured = EMAIL_RE.test(ADMIN_EMAIL) && ADMIN_PASSWORD.length >= 8;
+export const isAdmin = (u) => adminConfigured && u.email.toLowerCase() === ADMIN_EMAIL;
+
+// Runs at every start, so the admin can log in even if the database was lost (free hosting plans).
+export function ensureAdmin() {
+  if (!adminConfigured) {
+    if (ADMIN_EMAIL || ADMIN_PASSWORD) console.warn('⚠  Admin-Konto nicht angelegt: gültige MELODY_ADMIN_EMAIL und MELODY_ADMIN_PASSWORD (mind. 8 Zeichen) nötig.');
+    return;
+  }
+  const u = db.prepare('SELECT * FROM users WHERE email = ?').get(ADMIN_EMAIL);
+  if (!u) {
+    register({ name: 'Admin', email: ADMIN_EMAIL, password: ADMIN_PASSWORD, acceptTerms: true });
+  } else if (!verifyPassword(ADMIN_PASSWORD, u.pass_hash)) {
+    // New password, or someone else registered the address before: end every old session.
+    db.prepare('UPDATE users SET pass_hash = ? WHERE id = ?').run(hashPassword(ADMIN_PASSWORD), u.id);
+    db.prepare('DELETE FROM sessions WHERE user_id = ?').run(u.id);
+  }
+}
+
 // What the client is allowed to see about the account and its access.
 export function publicAccount(u) {
   const t = now();
   const subActive = ['active', 'trialing', 'past_due'].includes(u.sub_status);
-  const premium = u.premium_until > t || subActive;
+  const admin = isAdmin(u);
+  const premium = admin || u.premium_until > t || subActive;
   const trial = !premium && u.trial_ends > t;
   return {
     id: u.id,
     name: u.name,
     email: u.email,
     createdAt: u.created_at,
+    admin,
     access: premium || trial,
     status: premium ? 'premium' : trial ? 'trial' : 'expired',
     trialEnds: u.trial_ends,

@@ -5,7 +5,7 @@ import { icon, hydrateIcons, setIcon } from './icons.js';
 import { ensureAccess, renderAccountChip, viewPremium, viewAccount, afterAccountRender, accountActions, accountForms } from './account.js';
 import { lyricsActions, lyricsForms, onLyricsInput, onTrackChange, updateSingState, onNowPlayingOpen, closeSing, isSingOpen, attachLrcFiles, editLyricsSheet, openSing } from './lyrics.js';
 import { viewForYou, forYouActions, forYouForms, MOODS } from './foryou.js';
-import { viewDiscover, catalogActions, loadCatalog, statusBadge, isCatalog, isStream, keepTrack, playable, download, removeDownload, downloadedBytes, mb, catalogCards } from './catalog.js';
+import { viewDiscover, catalogActions, loadCatalog, statusBadge, isCatalog, isStream, keepTrack, playable, download, removeDownload, downloadedBytes, mb, catalogCards, refreshSleeves } from './catalog.js';
 import { viewShared, shareActions } from './share.js';
 import { driveActions, driveForms, closeDrive, isDriveOpen } from './drive.js';
 import { partyActions, closeParty, isPartyOpen } from './party.js';
@@ -26,17 +26,25 @@ import { kidsActions, kidsForms, kidsActive, kidsAllows, kidsKey, onKidsInput, i
 import { viewStudio, afterStudioRender, studioActions, onStudioInput, reportPreset } from './studio.js';
 import {
   $, esc, fmt, fmtLong, hue, plural, byText, toast, state, hooks, getTrack, go,
-  coverUrl, coverHTML, groupCover, setRangeP, openSheet, closeSheet, promptSheet, confirmSheet,
+  coverUrl, coverHTML, groupCover, setRangeP, skeleton, openSheet, closeSheet, promptSheet, confirmSheet,
 } from './core.js';
 
-const VERSION = '3.5.1';
+const VERSION = '4.0.0';
 
+// The light of the keys. All of them are bright enough for dark lettering.
+const ACCENTS = [['#ffb454', 'Bernstein'], ['#ff8a70', 'Koralle'], ['#ff8fb8', 'Rosé'], ['#c3a2ff', 'Flieder'], ['#8fb0ff', 'Kornblume'],
+  ['#6fd0f0', 'Eisblau'], ['#6fdcb8', 'Minze'], ['#b9dc6a', 'Limette'], ['#f5d94e', 'Sonne']];
+// Colours of Melody 3 → their closest match; the old default violet becomes the new default.
+const OLD_ACCENTS = { '#8b5cf6': '#ffb454', '#6366f1': '#c3a2ff', '#3b82f6': '#8fb0ff', '#06b6d4': '#6fd0f0', '#14b8a6': '#6fdcb8',
+  '#22c55e': '#b9dc6a', '#eab308': '#f5d94e', '#f97316': '#ffb454', '#ef4444': '#ff8a70', '#ec4899': '#ff8fb8' };
 const UI_KEY = 'melody.ui';
 const ui = (() => {
+  const base = { theme: 'dark', accent: ACCENTS[0][0] };
   try {
-    return { theme: 'dark', accent: '#8b5cf6', ...JSON.parse(localStorage.getItem(UI_KEY) || '{}') };
+    const saved = { ...base, ...JSON.parse(localStorage.getItem(UI_KEY) || '{}') };
+    return { ...saved, accent: OLD_ACCENTS[saved.accent] || saved.accent };
   } catch {
-    return { theme: 'dark', accent: '#8b5cf6' };
+    return base;
   }
 })();
 const saveUi = () => localStorage.setItem(UI_KEY, JSON.stringify(ui));
@@ -94,22 +102,25 @@ const MIXES = [
 ];
 
 // ---------- Navigation ----------
+// group: the blocks of the side menu (side: false = reachable from the page heads instead). mobile: place in the bar at the bottom of a phone.
 const NAV = [
-  { id: 'home', label: 'Start', icon: 'home', mobile: true },
-  { id: 'search', label: 'Suchen', icon: 'search', mobile: true },
-  { id: 'discover', label: 'Entdecken', icon: 'explore' },
-  { id: 'audius', label: 'Freie Musik', icon: 'globe' },
-  { id: 'podcasts', label: 'Podcasts', icon: 'podcast', mobile: true },
-  { id: 'foryou', label: 'Für dich', icon: 'sparkle' },
-  { id: 'library', label: 'Bibliothek', icon: 'library', mobile: true },
-  { id: 'playlists', label: 'Playlists', icon: 'playlist' },
-  { id: 'recap', label: 'Rückblick', icon: 'chart' },
-  { id: 'radio', label: 'Radio', icon: 'radio' },
-  { id: 'studio', label: 'Sound-Studio', icon: 'tune' },
-  { id: 'drive', label: 'Fahrermodus', icon: 'car', action: 'drive' },
-  { id: 'fitness', label: 'Fitness', icon: 'fitness', action: 'fitness' },
-  { id: 'kids', label: 'Kinder-Modus', icon: 'kids', action: 'kids' },
-  { id: 'recognize', label: 'Song erkennen', icon: 'waves' },
+  { id: 'home', label: 'Start', icon: 'home', group: 'music', mobile: 1 },
+  { id: 'search', label: 'Suchen', icon: 'search', group: 'music', mobile: 2 },
+  { id: 'library', label: 'Bibliothek', icon: 'library', group: 'music', mobile: 4 },
+  { id: 'playlists', label: 'Playlists', icon: 'playlist', group: 'music' },
+  { id: 'discover', label: 'Entdecken', icon: 'explore', group: 'find' },
+  { id: 'audius', label: 'Freie Musik', icon: 'globe', group: 'find' },
+  { id: 'radio', label: 'Radio', icon: 'radio', group: 'find' },
+  { id: 'podcasts', label: 'Podcasts', icon: 'podcast', group: 'find', mobile: 3 },
+  { id: 'foryou', label: 'Für dich', icon: 'sparkle', group: 'find' },
+  { id: 'recognize', label: 'Song erkennen', icon: 'waves', group: 'find', side: false },
+  { id: 'drive', label: 'Fahrermodus', icon: 'car', action: 'drive', group: 'modes' },
+  { id: 'party', label: 'Party', icon: 'party', action: 'party', group: 'modes' },
+  { id: 'fitness', label: 'Fitness', icon: 'fitness', action: 'fitness', group: 'modes' },
+  { id: 'kids', label: 'Kinder-Modus', icon: 'kids', action: 'kids', group: 'modes' },
+  { id: 'studio', label: 'Sound-Studio', icon: 'tune', group: 'own' },
+  { id: 'recap', label: 'Rückblick', icon: 'chart', group: 'own' },
+  // On a computer these three sit next to your name and in the player bar.
   { id: 'devices', label: 'Geräte', icon: 'devices', action: 'connect' },
   { id: 'account', label: 'Konto & Abo', icon: 'account' },
   { id: 'settings', label: 'Einstellungen', icon: 'settings' },
@@ -117,13 +128,18 @@ const NAV = [
 
 function renderNav() {
   const item = (n) => `<button class="nav-item" data-action="${n.action || 'nav'}" data-view="${n.id}">${icon(n.icon)}<span>${n.label}</span></button>`;
-  $('#side-nav').innerHTML = NAV.map(item).join('');
-  $('#bottom-nav').innerHTML = NAV.filter((n) => n.mobile).map(item).join('') + item({ id: 'more', label: 'Mehr', icon: 'grid' });
+  $('#side-nav').innerHTML = ['music', 'find', 'modes', 'own'].map((g) =>
+    `<div class="nav-group">${NAV.filter((n) => n.group === g && n.side !== false).map(item).join('')}</div>`).join('');
+  $('#bottom-nav').innerHTML = NAV.filter((n) => n.mobile).sort((x, y) => x.mobile - y.mobile).map(item).join('') + item({ id: 'more', label: 'Mehr', icon: 'grid' });
 }
 
 function viewMore() {
-  return `<h1>Mehr</h1><div class="more-list">${NAV.filter((n) => !n.mobile).map((n) =>
+  const list = (test) => `<div class="more-list">${NAV.filter((n) => !n.mobile && test(n)).map((n) =>
     `<button class="sheet-item" data-action="${n.action || 'nav'}" data-view="${n.id}">${icon(n.icon)}${n.label}</button>`).join('')}</div>`;
+  return `<h1>Mehr</h1>
+    <h2>Musik</h2>${list((n) => ['music', 'find'].includes(n.group))}
+    <h2>Modi</h2>${MODES_HTML()}
+    <h2>Klang und Konto</h2>${list((n) => !n.group || n.group === 'own')}`;
 }
 
 function parseRoute() {
@@ -140,8 +156,8 @@ function freeMusicTabs(active) {
 
 const VIEWS = {
   home: viewHome,
-  audius: () => freeMusicTabs('audius') + viewAudius(),
-  jamendo: () => freeMusicTabs('jamendo') + viewJamendo(),
+  audius: () => viewAudius(freeMusicTabs('audius')),
+  jamendo: () => viewJamendo(freeMusicTabs('jamendo')),
   library: viewLibrary,
   album: viewAlbum,
   artist: viewArtist,
@@ -168,6 +184,7 @@ function render() {
   parseRoute();
   const { view } = state.route;
   const fn = VIEWS[view] || viewHome;
+  document.body.dataset.view = view;
   state.lists = {};
   const main = $('#main');
   main.innerHTML = fn();
@@ -175,11 +192,10 @@ function render() {
   // A new page fades in; re-renders of the same page (e.g. after a like) stay still.
   const key = `${view}/${state.route.param}`;
   if (key !== lastViewKey) { main.classList.remove('view-enter'); void main.offsetWidth; main.classList.add('view-enter'); lastViewKey = key; }
-  const fab = $('#rc-fab');
-  if (fab) { fab.hidden = view === 'recognize'; fab.classList.remove('away'); }
   const navView = { jamendo: 'audius', album: 'library', artist: 'library', playlist: 'playlists', premium: 'account', shared: 'playlists', podcast: 'podcasts' }[view] || view;
   document.querySelectorAll('.nav-item').forEach((el) => {
-    const on = el.dataset.view === navView;
+    const inBar = NAV.some((n) => n.mobile && n.id === navView);
+    const on = el.dataset.view === navView || (el.dataset.view === 'more' && !inBar);
     el.classList.toggle('active', on);
     if (on) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current');
   });
@@ -237,7 +253,7 @@ function trackRows(tracks, opts = {}) {
 function trackCards(tracks) {
   const key = registerList(tracks.map((t) => t.id));
   return `<div class="scroller">${tracks.map((t, i) => `
-    <button class="card" data-action="play-in" data-list="${key}" data-index="${i}">
+    <button class="card${t.id === player.currentId ? ' current' : ''}" data-id="${esc(t.id)}" data-action="play-in" data-list="${key}" data-index="${i}">
       ${coverHTML(t, 'md')}
       <div class="t">${esc(t.title)}</div>
       <div class="a">${esc(t.artist)}</div>
@@ -255,7 +271,7 @@ function albumCards(list, scroller = false) {
 
 function playlistCards(list, withNew = false) {
   return `<div class="grid">
-    ${withNew ? `<button class="card" data-action="new-playlist"><div class="cover md" style="--h:200">${icon('add')}</div><div class="t">Neue Playlist</div><div class="a">Erstellen</div></button>` : ''}
+    ${withNew ? `<button class="card" data-action="new-playlist"><div class="cover md blank">${icon('add')}</div><div class="t">Neue Playlist</div><div class="a">Erstellen</div></button>` : ''}
     ${withNew ? `<button class="card" data-action="nav" data-view="library" data-param="favs"><div class="cover md" style="--h:320">${icon('heart')}</div><div class="t">Lieblingssongs</div><div class="a">${plural(state.tracks.filter((t) => t.favorite).length, 'Titel', 'Titel')}</div></button>` : ''}
     ${list.map((p) => `
     <button class="card" data-action="nav" data-view="playlist" data-param="${esc(p.id)}">
@@ -322,24 +338,19 @@ function viewHome() {
   const h = new Date().getHours();
   const greet = h < 5 ? 'Gute Nacht' : h < 11 ? 'Guten Morgen' : h < 17 ? 'Hallo' : h < 22 ? 'Guten Abend' : 'Gute Nacht';
   const total = state.tracks.reduce((s, t) => s + (t.duration || 0), 0);
-  const plays = state.tracks.reduce((s, t) => s + (t.plays || 0), 0);
   const recent = state.tracks.filter((t) => t.lastPlayed).sort((a, b) => b.lastPlayed - a.lastPlayed).slice(0, 15);
   const added = [...state.tracks].sort((a, b) => b.addedAt - a.addedAt).slice(0, 15);
   const albs = albums();
   return `
-    <h1>${greet}</h1>
-    <div class="stats">
-      <div class="stat"><b>${state.tracks.length}</b><span>Titel</span></div>
-      <div class="stat"><b>${albs.length}</b><span>Alben</span></div>
-      <div class="stat"><b>${artists().length}</b><span>Künstler</span></div>
-      <div class="stat"><b>${fmtLong(total)}</b><span>Musik</span></div>
-      <div class="stat"><b>${plays}</b><span>Wiedergaben</span></div>
-    </div>
+    <header class="page-head"><div><h1>${greet}</h1>
+      <p class="sub">${plural(state.tracks.length, 'Titel', 'Titel')} von ${plural(artists().length, 'Künstler', 'Künstlern')}, ${fmtLong(total)} Musik.</p></div>
+      <button class="btn" data-action="recognize" aria-label="Song erkennen" title="Song erkennen (Taste S)">${icon('waves')}<span class="hide-sm">Song erkennen</span></button></header>
     ${MODES_HTML()}
+    ${recent.length ? `<h2>Zuletzt gehört</h2>${trackCards(recent)}` : ''}
     <section class="ai-banner">
-      <div><span class="ai-badge">${icon('sparkle')} KI</span><h2>Wonach ist dir gerade?</h2>
+      <div><h2>Wonach ist dir gerade?</h2>
         <p>Melody kennt deinen Geschmack und stellt dir in Sekunden den passenden Mix zusammen.</p></div>
-      <div class="tabs">${Object.entries(MOODS).slice(0, 6).map(([name, m]) => `<button class="chip" data-action="ai-mood" data-mood="${name}">${m.emoji} ${name}</button>`).join('')}</div>
+      <div class="tabs">${Object.entries(MOODS).slice(0, 6).map(([name, m]) => `<button class="chip" data-action="ai-mood" data-mood="${name}">${name}</button>`).join('')}</div>
     </section>
     <div id="home-catalog"></div>
     ${audiusHome()}
@@ -351,7 +362,6 @@ function viewHome() {
       return `<button class="mix" style="--c1:${m.c[0]};--c2:${m.c[1]}" data-action="mix" data-mix="${m.id}" ${n ? '' : 'disabled'}>
         ${icon(m.icon)}<div><div class="t">${m.title}</div><div class="a">${n ? m.desc : 'Noch leer'}</div></div></button>`;
     }).join('')}</div>
-    ${recent.length ? `<h2>Zuletzt gehört</h2>${trackCards(recent)}` : ''}
     <h2>Neu in deiner Bibliothek</h2>${trackCards(added)}
     <h2>Alben <button class="chip" data-action="nav" data-view="library" data-param="albums">Alle anzeigen</button></h2>
     ${albumCards(albs.slice(0, 15), true)}
@@ -459,7 +469,7 @@ function viewArtist() {
 }
 
 function viewPlaylists() {
-  return `<div class="row" style="margin-bottom:18px"><h1 style="margin:0">Playlists</h1></div>${playlistCards(state.playlists, true)}`;
+  return `<h1>Playlists</h1>${playlistCards(state.playlists, true)}`;
 }
 
 function viewPlaylist() {
@@ -546,9 +556,9 @@ function renderRadioList() {
   const el = $('#radio-list');
   if (!el) return;
   const r = state.radio;
-  if (r.loading) el.innerHTML = '<div class="empty">Sender werden geladen …</div>';
-  else if (r.error) el.innerHTML = `<div class="empty">${esc(r.error)}<br><br><button class="btn" data-action="radio-retry">Erneut versuchen</button></div>`;
-  else if (!r.results.length) el.innerHTML = '<div class="empty">Keine Sender gefunden</div>';
+  if (r.loading) el.innerHTML = skeleton(8);
+  else if (r.error) el.innerHTML = `<div class="empty">${icon('radio')}<b>${esc(r.error)}</b><p>Prüf deine Internetverbindung. Deine gespeicherte Musik läuft auch ohne Netz.</p><button class="btn" data-action="radio-retry">Erneut versuchen</button></div>`;
+  else if (!r.results.length) el.innerHTML = `<div class="empty">${icon('search')}<b>Keine Sender gefunden</b><p>Versuch einen anderen Namen oder tippe oben auf eine Richtung.</p></div>`;
   else el.innerHTML = stationRows(r.results);
 }
 
@@ -565,8 +575,6 @@ function viewRadio() {
 }
 
 // ---------- Settings ----------
-const ACCENTS = ['#8b5cf6', '#6366f1', '#3b82f6', '#06b6d4', '#14b8a6', '#22c55e', '#eab308', '#f97316', '#ef4444', '#ec4899'];
-
 function viewSettings() {
   const s = player.settings;
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
@@ -582,8 +590,8 @@ function viewSettings() {
       <div class="setting"><span>Design</span><div class="row" role="group" aria-label="Design">
         ${[['dark', 'Dunkel'], ['light', 'Hell'], ['auto', 'System']].map(([v, l]) => `<button class="chip${ui.theme === v ? ' on' : ''}" data-action="theme" data-theme="${v}" aria-pressed="${ui.theme === v}">${l}</button>`).join('')}
       </div></div>
-      <div class="setting"><span>Akzentfarbe</span><div class="swatches" role="group" aria-label="Akzentfarbe">
-        ${ACCENTS.map((c) => `<button class="swatch${ui.accent === c ? ' on' : ''}" style="--c:${c}" data-action="accent" data-color="${c}" aria-label="Farbe ${c}" aria-pressed="${ui.accent === c}"></button>`).join('')}
+      <div class="setting"><span>Lichtfarbe</span><div class="swatches" role="group" aria-label="Lichtfarbe">
+        ${ACCENTS.map(([c, name]) => `<button class="swatch${ui.accent === c ? ' on' : ''}" style="--c:${c}" data-action="accent" data-color="${c}" aria-label="${name}" title="${name}" aria-pressed="${ui.accent === c}"></button>`).join('')}
       </div></div>
     </div>
     <div class="panel" id="a11y-panel"><h3>${icon('accessibility')} Barrierefreiheit</h3>
@@ -638,7 +646,7 @@ function applyTheme() {
   document.documentElement.dataset.theme = ui.theme;
   document.documentElement.style.setProperty('--accent', ui.accent);
   const dark = ui.theme === 'dark' || (ui.theme === 'auto' && !matchMedia('(prefers-color-scheme: light)').matches);
-  $('meta[name=theme-color]').content = dark ? '#08080d' : '#f4f3fa';
+  $('meta[name=theme-color]').content = dark ? '#17111e' : '#e6e2e9';
 }
 
 function sheetHead(t) {
@@ -1068,7 +1076,7 @@ function updateTime() {
 
 function markCurrent() {
   const id = player.mode === 'radio' ? player.station?.id : player.mode === 'podcast' ? null : player.currentId;
-  document.querySelectorAll('.track[data-id]').forEach((el) => el.classList.toggle('current', el.dataset.id === id));
+  document.querySelectorAll('.track[data-id], .card[data-id]').forEach((el) => el.classList.toggle('current', el.dataset.id === id));
 }
 
 // The full-screen player slides up like a sheet and back down when closed.
@@ -1468,16 +1476,6 @@ document.addEventListener('keydown', (e) => {
   else if (e.key.toLowerCase() === 's') recognizeListen();
 });
 
-// The floating "Erkennen" button gets out of the way while scrolling down through a list.
-let lastScroll = 0;
-$('#main').addEventListener('scroll', (e) => {
-  const y = e.target.scrollTop;
-  const fab = $('#rc-fab');
-  if (Math.abs(y - lastScroll) < 6) return;
-  fab?.classList.toggle('away', y > lastScroll && y > 80);
-  lastScroll = y;
-}, { passive: true });
-
 // Drag & drop import (desktop).
 let dragDepth = 0;
 window.addEventListener('dragenter', (e) => {
@@ -1586,6 +1584,7 @@ async function boot() {
     toast('Speicher nicht verfügbar – privater Modus?');
   }
   render();
+  refreshSleeves().then((n) => { if (n) render(); }).catch(() => {});
   await player.restore();
   updatePlayerUI();
   refreshKids();

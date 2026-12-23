@@ -196,30 +196,31 @@ function remember(q) {
 function browseHTML() {
   const genres = [...new Set(state.tracks.map((t) => t.genre).filter(Boolean))].slice(0, 8);
   const tiles = [
-    ['nav', 'discover', 'Melody-Katalog', 'explore', '#7c3aed', '#db2777'],
-    ['nav', 'podcasts', 'Podcasts', 'podcast', '#0891b2', '#1d4ed8'],
-    ['nav', 'radio', 'Radio', 'radio', '#ea580c', '#b91c1c'],
-    ['nav', 'recognize', 'Song erkennen', 'waves', '#9333ea', '#4f46e5'],
-    ['nav', 'foryou', 'Für dich', 'sparkle', '#d97706', '#be185d'],
-    ['fitness', '', 'Fitness', 'fitness', '#dc2626', '#9a3412'],
-    ['drive', '', 'Fahrermodus', 'car', '#0f766e', '#0369a1'],
-    ['party', '', 'Party', 'party', '#c026d3', '#6d28d9'],
+    ['nav', 'discover', 'Melody-Katalog', 'explore', 'cat'],
+    ['nav', 'podcasts', 'Podcasts', 'podcast', 'pod'],
+    ['nav', 'radio', 'Radio', 'radio', 'rad'],
+    ['nav', 'foryou', 'Für dich', 'sparkle', 'chill'],
+    ['drive', '', 'Fahren', 'car', 'drive'],
+    ['party', '', 'Party', 'party', 'party'],
+    ['fitness', '', 'Fitness', 'fitness', 'fit'],
+    ['kids', '', 'Kinder', 'kids', 'kids'],
   ];
   const r = recent();
   return `${r.length ? `<h2>Zuletzt gesucht <button class="chip" data-action="sr-clear-recent">Leeren</button></h2>
       <div class="tabs">${r.map((x) => `<button class="chip" data-action="sr-recent" data-q="${esc(x)}">${icon('search')}${esc(x)}</button>`).join('')}</div>` : ''}
     <p class="muted small">Tipp: Du weißt nur noch eine Textzeile? Tipp sie einfach ein – Melody findet den Song und spielt ihn ab genau dieser Stelle.</p>
     <h2>Alles entdecken</h2>
-    <div class="browse">${tiles.map(([a, v, l, ic, c1, c2]) => `<button class="browse-tile" style="--c1:${c1};--c2:${c2}" data-action="${a}"${v ? ` data-view="${v}"` : ''}><b>${l}</b>${icon(ic)}</button>`).join('')}</div>
+    <div class="browse">${tiles.map(([a, v, l, ic, c]) => `<button class="browse-tile ${c}-m" data-action="${a}"${v ? ` data-view="${v}"` : ''}><b>${l}</b>${icon(ic)}</button>`).join('')}</div>
     <h2>Stimmungen</h2>
-    <div class="tabs">${Object.entries(MOODS).map(([n, m]) => `<button class="chip" data-action="ai-mood" data-mood="${n}">${m.emoji} ${n}</button>`).join('')}</div>
+    <div class="tabs">${Object.entries(MOODS).map(([n, m]) => `<button class="chip" data-action="ai-mood" data-mood="${n}">${n}</button>`).join('')}</div>
     ${genres.length ? `<h2>Deine Genres</h2><div class="tabs">${genres.map((g) => `<button class="chip" data-action="sr-recent" data-q="${esc(g)}">${esc(g)}</button>`).join('')}</div>` : ''}`;
 }
 
 export function viewSearch() {
   return `<div class="sr">
     <h1>Suchen</h1>
-    <form data-form="search" role="search"><label class="search sr-box">${icon('search')}<input class="input" id="search-q" type="search" placeholder="Songs, Künstler, Podcasts, Textzeilen …" value="${esc(S.q)}" autocomplete="off" enterkeyhint="search" aria-label="Suchen"></label></form>
+    <form class="sr-form" data-form="search" role="search"><label class="search sr-box">${icon('search')}<input class="input" id="search-q" type="search" placeholder="Songs, Künstler, Podcasts, Textzeilen …" value="${esc(S.q)}" autocomplete="off" enterkeyhint="search" aria-label="Suchen"></label>
+      <button type="button" class="btn" data-action="recognize" aria-label="Song erkennen" title="Song erkennen (Taste S)">${icon('waves')}<span class="hide-sm">Song erkennen</span></button></form>
     <div id="sr-results" aria-live="polite">${resultsHTML(null, '')}</div>
   </div>`;
 }

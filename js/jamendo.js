@@ -127,11 +127,11 @@ export async function search(q, limit = 20) {
 
 const note = `<p class="aud-note">${icon('waves')}<span>Musik von <a href="https://www.jamendo.com" target="_blank" rel="noopener">Jamendo</a> – über 600.000+ lizenzfreie Songs von unabhängigen Künstler:innen.</span></p>`;
 
-export function viewJamendo() {
+export function viewJamendo(tabs = '') {
   return `<div class="aud-hero">
-      <div class="kind">${icon('waves')} Jamendo Musik</div>
-      <h1>Jamendo Katalog</h1>
-      <p class="sub">Entdecke über 600.000 freie, lizenzfreie Tracks für Streaming & Inspiration.</p>
+      <h1>Freie Musik</h1>
+      <p class="sub">Über 600.000 freie Songs unabhängiger Künstler:innen – gestreamt über Jamendo.</p>
+      ${tabs}
       <form data-form="jamendo-search" role="search"><label class="search">${icon('search')}<input class="input" id="jam-q" type="search" placeholder="Song, Artist oder Stimmung auf Jamendo suchen …" autocomplete="off" enterkeyhint="search"></label></form>
     </div>
     <div id="jam-search"></div>

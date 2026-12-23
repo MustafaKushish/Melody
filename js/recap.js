@@ -174,7 +174,7 @@ export function viewRecap() {
       <button class="btn btn-primary" data-action="recap-sample">${icon('sparkle')}Beispiel ansehen</button></div>`;
   }
   const top = st.topTracks[0];
-  const share = [['Musik', st.music, 'var(--accent)'], ['Podcasts', st.podcast, '#0ea5e9'], ['Radio', st.radio, '#f97316']].filter((x) => x[1] > 0);
+  const share = [['Musik', st.music, 'var(--accent)'], ['Podcasts', st.podcast, '#0ea5e9'], ['Radio', st.radio, '#f6f1f7']].filter((x) => x[1] > 0);
   return `<h1>Dein Rückblick${R.sample ? ' <span class="badge-demo">Beispiel</span>' : ''}</h1>${tabs}
   <div class="story">
     <section class="slide s1">
@@ -206,7 +206,7 @@ export function viewRecap() {
       <div class="facts">
         ${st.podcast ? `<div><b>${hrs(st.podcast)}</b><span>Podcasts${st.topPods[0] ? ` – am meisten „${esc(st.topPods[0][0])}“` : ''}</span></div>` : ''}
         ${st.radio ? `<div><b>${hrs(st.radio)}</b><span>Radio${st.topStations[0] ? ` – vor allem ${esc(st.topStations[0][0])}` : ''}</span></div>` : ''}
-        ${ex.workouts ? `<div><b>${ex.workouts}</b><span>Trainings mit ${ex.workoutMin} Minuten Musik 💪</span></div>` : ''}
+        ${ex.workouts ? `<div><b>${ex.workouts}</b><span>Trainings mit ${ex.workoutMin} Minuten Musik</span></div>` : ''}
         ${ex.recognized ? `<div><b>${ex.recognized}</b><span>Songs erkannt</span></div>` : ''}
         <div><b>${esc(ex.sound)}</b><span>dein Klang</span></div>
       </div>
@@ -222,20 +222,18 @@ async function shareImage() {
   const c = document.createElement('canvas');
   c.width = 1080; c.height = 1350;
   const g = c.getContext('2d');
-  const grad = g.createLinearGradient(0, 0, 1080, 1350);
-  grad.addColorStop(0, '#2e1065'); grad.addColorStop(0.55, '#7c3aed'); grad.addColorStop(1, '#db2777');
-  g.fillStyle = grad; g.fillRect(0, 0, 1080, 1350);
-  g.globalAlpha = 0.12; g.fillStyle = '#fff';
-  for (let i = 0; i < 14; i++) { g.beginPath(); g.arc(880, 220, 60 + i * 55, 0, Math.PI * 2); g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); }
-  g.globalAlpha = 1;
-  const font = (w, s) => `${w} ${s}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+  g.fillStyle = '#2f1f3f'; g.fillRect(0, 0, 1080, 1350);
+  // the five bars of the Melody mark
+  g.fillStyle = '#ffb454';
+  [[214, 120], [150, 248], [110, 292], [176, 196], [232, 84]].forEach(([top, h], i) => g.fillRect(760 + i * 50, top - 40, 34, h));
+  const font = (w, s) => `${w} ${s}px Archivo, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
   g.fillStyle = '#fff';
-  g.font = font(800, 44); g.fillText('MEIN MELODY-RÜCKBLICK', 80, 130);
+  g.font = font(800, 44); g.fillText('Mein Melody-Rückblick', 80, 130);
   g.font = font(600, 40); g.globalAlpha = 0.85; g.fillText(periodTitle(R.period), 80, 190); g.globalAlpha = 1;
   g.font = font(900, 190); g.fillText(mins(st.total), 74, 410);
   g.font = font(600, 46); g.fillText('Minuten Musik & mehr', 80, 480);
   let y = 600;
-  g.font = font(800, 34); g.globalAlpha = 0.8; g.fillText('TOP-SONGS', 80, y); g.globalAlpha = 1;
+  g.font = font(800, 34); g.globalAlpha = 0.8; g.fillText('Top-Songs', 80, y); g.globalAlpha = 1;
   st.topTracks.slice(0, 3).forEach((t, i) => {
     y += 70;
     g.font = font(800, 48); g.fillText(`${i + 1}  ${t.title}`.slice(0, 32), 80, y);
@@ -244,7 +242,7 @@ async function shareImage() {
   });
   y += 90;
   if (st.type) {
-    g.font = font(800, 34); g.globalAlpha = 0.8; g.fillText('MEIN HÖRTYP', 80, y); g.globalAlpha = 1;
+    g.font = font(800, 34); g.globalAlpha = 0.8; g.fillText('Mein Hörtyp', 80, y); g.globalAlpha = 1;
     g.font = font(900, 64); g.fillText(`${st.type.emoji} ${st.type.name}`, 80, y + 80);
   }
   g.font = font(700, 34); g.globalAlpha = 0.9; g.fillText('♪ Melody · Musik ohne Werbung', 80, 1280);
