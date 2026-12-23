@@ -54,6 +54,10 @@ export const PLANS = {
 // Datum, höchstens 12 Monate. Mit 0 prüft ein Admin jede Anfrage (POST /api/admin/students/decide).
 export const STUDENT_AUTO_APPROVE = process.env.MELODY_STUDENT_AUTO_APPROVE !== '0';
 export const ADMIN_TOKEN = process.env.MELODY_ADMIN_TOKEN || '';
+// Admin-Konto: wird bei jedem Start angelegt bzw. auf dieses Passwort gesetzt. Nur als geheime Umgebungsvariable
+// setzen, nie in den Code schreiben. Ohne Passwort gibt es kein Admin-Konto.
+export const ADMIN_EMAIL = (process.env.MELODY_ADMIN_EMAIL || '').trim().toLowerCase();
+export const ADMIN_PASSWORD = process.env.MELODY_ADMIN_PASSWORD || '';
 
 // Gutscheine: einmalige Zahlung, kein Abo. Code kann verschenkt werden.
 export const VOUCHERS = {

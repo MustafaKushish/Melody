@@ -17,7 +17,7 @@ function offlineAccount() {
     if (!c || c.checkedAt < Date.now() - 14 * DAY) return null;
     const a = c.account;
     const t = Date.now();
-    const ok = a.premiumUntil > t || a.trialEnds > t || ['active', 'trialing'].includes(a.subscription?.status);
+    const ok = a.admin || a.premiumUntil > t || a.trialEnds > t || ['active', 'trialing'].includes(a.subscription?.status);
     return ok ? { ...a, access: true, offline: true } : null;
   } catch {
     return null;
@@ -266,7 +266,9 @@ export function viewAccount() {
   const a = state.account;
   if (!a) return '<div class="empty">Nicht angemeldet.</div>';
   let status;
-  if (a.status === 'premium') {
+  if (a.admin) {
+    status = 'Admin · unbegrenzt freigeschaltet';
+  } else if (a.status === 'premium') {
     const sub = a.subscription;
     const until = a.premiumUntil ? fmtDate(a.premiumUntil) : '';
     status = sub && ['active', 'trialing', 'past_due'].includes(sub.status)

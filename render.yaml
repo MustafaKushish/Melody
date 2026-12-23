@@ -26,3 +26,8 @@ services:
         value: cf-connecting-ip
       - key: MELODY_ADMIN_TOKEN
         generateValue: true
+      # Admin-Konto: Render fragt die Werte beim Einrichten ab. Bei einem bestehenden Dienst unter „Environment“ eintragen.
+      - key: MELODY_ADMIN_EMAIL
+        sync: false
+      - key: MELODY_ADMIN_PASSWORD
+        sync: false

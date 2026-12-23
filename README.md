@@ -258,6 +258,9 @@ Wichtig für den Betrieb:
 4. Immer **HTTPS** verwenden.
 5. Melody Connect nutzt eine dauerhafte Verbindung (`/api/connect/stream`). Bei nginx sorgt der Header `X-Accel-Buffering: no` automatisch dafür, dass nichts gepuffert wird; ein `proxy_read_timeout` von mindestens 60 s genügt (der Server sendet alle 25 s ein Lebenszeichen). Bei mehreren Server-Instanzen müssen alle Geräte eines Kontos auf derselben Instanz landen (Sticky Sessions) oder die Verbindungen über Redis verteilt werden.
 
+### Admin-Konto
+`MELODY_ADMIN_EMAIL` und `MELODY_ADMIN_PASSWORD` (mindestens 8 Zeichen) als geheime Umgebungsvariablen setzen und den Server neu starten. Das Konto ist ohne Abo unbegrenzt freigeschaltet, darf die Admin-Schnittstellen nutzen und wird bei jedem Start wieder angelegt, auch nach einem Datenverlust im kostenlosen Render-Plan. Passwort ändern: Variable ändern und neu starten. Das Passwort nie in den Code oder ins Repository schreiben. In der Version ohne Server (GitHub Pages, Windows-Programm) gibt es kein Admin-Konto.
+
 ### Stripe einrichten
 1. Konto auf [stripe.com](https://stripe.com) anlegen und den geheimen Schlüssel als `STRIPE_SECRET_KEY` hinterlegen.
 2. Webhook anlegen: `https://deine-domain/api/stripe/webhook` mit den Events `checkout.session.completed`, `checkout.session.async_payment_succeeded` (Gutscheine per SEPA), `invoice.paid`, `customer.subscription.created`, `customer.subscription.updated` und `customer.subscription.deleted`. Das Signing Secret wird zu `STRIPE_WEBHOOK_SECRET`.
