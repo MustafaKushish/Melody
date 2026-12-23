@@ -1,5 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import http from 'node:http';
 
 process.env.MELODY_DB = ':memory:';
 process.env.NODE_ENV = 'test';
@@ -170,4 +171,37 @@ test('Schüler-Abo: nur mit Nachweis, halber Preis', async () => {
 test('Admin-Endpunkte brauchen Token', async () => {
   const r = await fetch(base + '/api/admin/students');
   assert.equal(r.status, 401);
+});
+
+test('Kaputte Adressen beenden den Server nicht', async () => {
+  // fetch() would tidy these up, so send them as they are.
+  const raw = (path) => new Promise((resolve, reject) => {
+    http.get({ host: '127.0.0.1', port: server.address().port, path }, (res) => { res.resume(); resolve(res.statusCode); }).on('error', reject);
+  });
+  for (const p of ['/%', '//', '/%E0%A4%A', '/%00.html']) assert.equal(await raw(p), 400, p);
+  assert.equal((await fetch(base + '/api/health')).status, 200);
+});
+
+test('Gutschein bleibt eingelöst, auch wenn das Konto gelöscht wird', async () => {
+  const buyer = client();
+  await buyer('/auth/register', { method: 'POST', body: { ...user, email: 'g-kauf@example.com' } });
+  const { data } = await buyer('/billing/checkout', { method: 'POST', body: { kind: 'voucher', id: 'v12' } });
+  const first = client();
+  await first('/auth/register', { method: 'POST', body: { ...user, email: 'g-erst@example.com' } });
+  assert.equal((await first('/vouchers/redeem', { method: 'POST', body: { code: data.code } })).status, 200);
+  assert.equal((await first('/account/delete', { method: 'POST', body: { password: user.password } })).status, 200);
+  const second = client();
+  await second('/auth/register', { method: 'POST', body: { ...user, email: 'g-zweit@example.com' } });
+  assert.equal((await second('/vouchers/redeem', { method: 'POST', body: { code: data.code } })).status, 409);
+});
+
+test('Login-Sperre: gefälschte Absender-Adressen helfen nicht', async () => {
+  const guess = (email, xff) => client()('/auth/login', { method: 'POST', body: { email, password: 'falsch!!' }, headers: { 'X-Forwarded-For': xff } });
+  let last;
+  // Same real address (last entry), forged first entry, different accounts.
+  for (let i = 0; i < 11; i++) last = await guess(`niemand${i}@example.com`, `9.9.9.${i}, 1.2.3.4`);
+  assert.equal(last.status, 429);
+  // Really different addresses, but always the same account.
+  for (let i = 0; i < 21; i++) last = await guess('ziel@example.com', `8.8.8.${i}`);
+  assert.equal(last.status, 429);
 });

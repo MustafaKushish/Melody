@@ -167,6 +167,8 @@ export function rateLimit(key, max, windowMs) {
   const arr = (hits.get(key) || []).filter((x) => x > t - windowMs);
   if (arr.length >= max) throw new HttpError(429, 'Zu viele Versuche. Bitte warte kurz.');
   arr.push(t);
+  // Re-insert so the map stays ordered by last use, then drop the oldest entry instead of forgetting every limit.
+  hits.delete(key);
   hits.set(key, arr);
-  if (hits.size > 10000) hits.clear();
+  if (hits.size > 10000) hits.delete(hits.keys().next().value);
 }
