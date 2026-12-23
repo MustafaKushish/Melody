@@ -3,7 +3,7 @@ import { api, DEMO } from './api.js';
 import { db } from './db.js';
 import { player } from './player.js';
 import { icon, hydrateIcons } from './icons.js';
-import { $, esc, toast, state, hooks, go, openSheet, closeSheet, hue, plural } from './core.js';
+import { $, esc, toast, state, hooks, go, openSheet, closeSheet, hue, plural, skeleton } from './core.js';
 
 export const MELODY_FEED = 'podcasts/melody-insider/feed.xml';
 const PODS_KEY = 'melody.pods';
@@ -320,7 +320,7 @@ export function viewPodcasts() {
       <label class="search">${icon('search')}<input class="input" id="pod-q" type="search" placeholder="Podcast suchen …" value="${esc(s.q)}" autocomplete="off" aria-label="Podcasts suchen"></label>
     </form>
     <div class="tabs">${GENRES.map((g) => `<button class="chip${s.q === g ? ' on' : ''}" data-action="pod-genre" data-q="${g}">${g}</button>`).join('')}</div>
-    ${s.loading ? '<div class="empty">Suche läuft …</div>' : s.error ? `<div class="empty">${esc(s.error)}</div>` : s.results ? `
+    ${s.loading ? skeleton() : s.error ? `<div class="empty">${esc(s.error)}</div>` : s.results ? `
       <h2>Ergebnisse für „${esc(s.q)}“ <button class="chip" data-action="pod-clear">Schließen</button></h2>
       ${s.results.length ? `<div class="grid">${s.results.map((r, i) => `
         <button class="card" data-action="pod-open-result" data-i="${i}">${podCover(r)}<div class="t">${esc(r.title)}</div><div class="a">${esc(r.author)}</div></button>`).join('')}</div>` : '<div class="empty">Nichts gefunden.</div>'}` : ''}
@@ -348,7 +348,7 @@ export function viewPodcast() {
       .catch((e) => { P.error = e.message; if (state.route.param === feed) hooks.rerender(); });
   }
   const back = `<button class="chip back" data-action="nav" data-view="podcasts">${icon('back')}Podcasts</button>`;
-  if (!pod) return `${back}<div class="empty">${P.error && !P.loading.has(feed) ? esc(P.error) : 'Podcast wird geladen …'}</div>`;
+  if (!pod) return `${back}${P.error && !P.loading.has(feed) ? `<div class="empty">${icon('podcast')}<b>${esc(P.error)}</b></div>` : skeleton(8)}`;
   const notDl = pod.episodes.slice(0, 10).filter((e) => !P.downloads[e.guid]).length;
   return `${back}
     <div class="hero">${podCover(pod, 'lg')}

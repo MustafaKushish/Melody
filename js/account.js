@@ -123,7 +123,7 @@ function authHTML() {
   const from = p ? euro(Math.min(...p.plans.filter((x) => !x.student).map((x) => x.priceCents / x.months))) : '';
   return `<div class="gate-card">${BRAND}
     <h1>Musik, die dich mitnimmt.</h1>
-    <p class="sub">Werbefrei · Mitsingen mit Lyrics · KI-Empfehlungen · Sound-Studio wie ein DJ</p>
+    <p class="sub">Ohne Werbung, mit Lyrics zum Mitsingen und einem Klang, den du selbst einstellst.</p>
     <div class="tabs">
       <button class="chip${authTab === 'register' ? ' on' : ''}" data-action="auth-tab" data-tab="register">Konto erstellen</button>
       <button class="chip${authTab === 'login' ? ' on' : ''}" data-action="auth-tab" data-tab="login">Anmelden</button>
@@ -142,7 +142,7 @@ function authHTML() {
         <span>Ich akzeptiere die <a href="legal/agb.html" target="_blank">AGB</a> und habe die <a href="legal/datenschutz.html" target="_blank">Datenschutzerklärung</a> gelesen.</span></label>
       <button class="btn btn-primary block">${trial}</button>
     </form>`}
-    ${from ? `<p class="muted center">${p.trialDays ? `${p.trialDays} Tage gratis, danach ` : ''}ab ${from} pro Monat · jederzeit kündbar${p.plans.some((x) => x.student) ? '<br>Schüler, Azubis & Studierende: halber Preis 🎓' : ''}</p>` : ''}
+    ${from ? `<p class="muted center">${p.trialDays ? `${p.trialDays} Tage gratis, danach ` : ''}ab ${from} pro Monat · jederzeit kündbar${p.plans.some((x) => x.student) ? '<br>Schüler, Azubis & Studierende: halber Preis' : ''}</p>` : ''}
     <p class="muted center small"><a href="legal/impressum.html" target="_blank">Impressum</a> · <a href="legal/datenschutz.html" target="_blank">Datenschutz</a> · <a href="legal/agb.html" target="_blank">AGB</a></p>
   </div>`;
 }

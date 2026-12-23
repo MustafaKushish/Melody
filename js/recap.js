@@ -206,7 +206,7 @@ export function viewRecap() {
       <div class="facts">
         ${st.podcast ? `<div><b>${hrs(st.podcast)}</b><span>Podcasts${st.topPods[0] ? ` – am meisten „${esc(st.topPods[0][0])}“` : ''}</span></div>` : ''}
         ${st.radio ? `<div><b>${hrs(st.radio)}</b><span>Radio${st.topStations[0] ? ` – vor allem ${esc(st.topStations[0][0])}` : ''}</span></div>` : ''}
-        ${ex.workouts ? `<div><b>${ex.workouts}</b><span>Trainings mit ${ex.workoutMin} Minuten Musik 💪</span></div>` : ''}
+        ${ex.workouts ? `<div><b>${ex.workouts}</b><span>Trainings mit ${ex.workoutMin} Minuten Musik</span></div>` : ''}
         ${ex.recognized ? `<div><b>${ex.recognized}</b><span>Songs erkannt</span></div>` : ''}
         <div><b>${esc(ex.sound)}</b><span>dein Klang</span></div>
       </div>

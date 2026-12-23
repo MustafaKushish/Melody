@@ -1,5 +1,5 @@
 // Offline support: the app shell is cached; everything else (radio API, streams) goes to the network.
-const CACHE = 'melody-v21';
+const CACHE = 'melody-v22';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css', 'css/design.css', 'css/fonts/archivo-latin.woff2', 'css/fonts/archivo-latin-ext.woff2',
   'js/app.js', 'js/db.js', 'js/icons.js', 'js/player.js', 'js/tags.js',

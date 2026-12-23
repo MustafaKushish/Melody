@@ -85,10 +85,11 @@ export function stub(audiusId, title, artist) {
 // ---------- Views ----------
 const note = `<p class="aud-note">${icon('waves')}<span>Musik von <a href="https://audius.co" target="_blank" rel="noopener">Audius</a> – einem offenen Netzwerk, in dem Künstler:innen ihre Songs selbst veröffentlichen. Gefällt dir ein Song, folge der Künstlerin oder dem Künstler auf Audius.</span></p>`;
 
-export function viewAudius() {
+export function viewAudius(tabs = '') {
   return `<div class="aud-hero">
       <h1>Freie Musik</h1>
       <p class="sub">Tausende Songs unabhängiger Künstler:innen – kostenlos und werbefrei gestreamt über Audius.</p>
+      ${tabs}
       <form data-form="audius-search" role="search"><label class="search">${icon('search')}<input class="input" id="aud-q" type="search" placeholder="Song oder Künstler auf Audius suchen …" autocomplete="off" enterkeyhint="search"></label></form>
     </div>
     <div id="aud-search"></div>
@@ -141,7 +142,7 @@ export async function fillHome() {
     if (!list.length || !$('#home-audius')) return;
     const key = hooks.registerList(list.map((t) => t.id));
     el.innerHTML = `<h2>Freie Musik: angesagt auf Audius <button class="chip" data-action="nav" data-view="audius">Alle anzeigen</button></h2>
-      <div class="scroller">${list.map((t, i) => `<button class="card" data-action="play-in" data-list="${key}" data-index="${i}">
+      <div class="scroller">${list.map((t, i) => `<button class="card" data-id="${esc(t.id)}" data-action="play-in" data-list="${key}" data-index="${i}">
         ${coverHTML(t, 'md')}<div class="t">${esc(t.title)}</div><div class="a">${esc(t.artist)}</div></button>`).join('')}</div>`;
     hydrateIcons(el);
   } catch { /* offline or Audius unreachable: the row simply stays away */ }

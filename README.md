@@ -129,6 +129,9 @@ Melody ist eine Musik-App für **iPhone, iPad, Android, Windows, macOS und Linux
 - **Der Player:** Hinter dem Cover liegt eine Schallplatte, die beim Abspielen herausfährt und sich dreht (mit dem Cover als Etikett). Hintergrund, Tasten, Fortschrittsbalken und Visualizer nehmen die Farben des Covers an und blenden beim Songwechsel weich über.
 - Neues Cover kommt beim Wischen von der Seite herein, beim Pausieren tritt es einen Schritt zurück und die Platte fährt wieder hinein. Auf großen Bildschirmen steht das Cover links, alles andere rechts.
 - **Tasten:** Erhöht heißt „drückbar“, eingerastet und beleuchtet heißt „an“. Die Abspieltaste bleibt gedrückt, solange Musik läuft, wie bei einem Kassettendeck. Das gilt überall: Player, Fahrer-, Fitness-, Party- und Kinder-Modus.
+- **Hüllen:** Alle Songs aus dem Melody-Katalog und der Podcast haben eigene, gezeichnete Cover (`tools/build-covers.cjs`). Beim laufenden Song schaut überall die Schallplatte aus der Hülle.
+- **Eine Farbe pro Bereich:** Fahren, Party, Fitness, Kinder, Podcasts und Radio haben auf jeder Seite dieselbe Farbe.
+- **Sound-Studio:** Pegelanzeige wie an einer Anlage; Regler mit Nullpunkt in der Mitte leuchten von der Mitte aus.
 - **Lichtfarbe:** In den Einstellungen gibt es neun Farben für die beleuchteten Tasten. Alle sind hell genug für dunkle Schrift.
 - Beim gerade laufenden Song zeigt die Liste einen Equalizer statt der Nummer.
 - Schrift: Archivo (SIL Open Font License, `css/fonts/`), liegt in der App und funktioniert offline.

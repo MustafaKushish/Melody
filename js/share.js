@@ -40,7 +40,7 @@ const shareUrl = (code) => `${location.origin}${location.pathname}#/shared/${cod
 export async function sharePlaylist(p) {
   if (!p.trackIds.length) { toast('Die Playlist ist noch leer.'); return; }
   const url = shareUrl(await encodePlaylist(p));
-  const text = `Hör dir meine Playlist „${p.name}“ auf Melody an 🎵`;
+  const text = `Hör dir meine Playlist „${p.name}“ auf Melody an`;
   const own = p.trackIds.map(getTrack).filter((t) => t && !isCatalog(t) && t.source !== 'audius').length;
   openSheet(`<div class="share-sheet">
     ${groupCover(p.trackIds.map(getTrack).filter(Boolean), 'lg', p.name, 'playlist')}

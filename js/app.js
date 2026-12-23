@@ -5,7 +5,7 @@ import { icon, hydrateIcons, setIcon } from './icons.js';
 import { ensureAccess, renderAccountChip, viewPremium, viewAccount, afterAccountRender, accountActions, accountForms } from './account.js';
 import { lyricsActions, lyricsForms, onLyricsInput, onTrackChange, updateSingState, onNowPlayingOpen, closeSing, isSingOpen, attachLrcFiles, editLyricsSheet, openSing } from './lyrics.js';
 import { viewForYou, forYouActions, forYouForms, MOODS } from './foryou.js';
-import { viewDiscover, catalogActions, loadCatalog, statusBadge, isCatalog, isStream, keepTrack, playable, download, removeDownload, downloadedBytes, mb, catalogCards } from './catalog.js';
+import { viewDiscover, catalogActions, loadCatalog, statusBadge, isCatalog, isStream, keepTrack, playable, download, removeDownload, downloadedBytes, mb, catalogCards, refreshSleeves } from './catalog.js';
 import { viewShared, shareActions } from './share.js';
 import { driveActions, driveForms, closeDrive, isDriveOpen } from './drive.js';
 import { partyActions, closeParty, isPartyOpen } from './party.js';
@@ -26,7 +26,7 @@ import { kidsActions, kidsForms, kidsActive, kidsAllows, kidsKey, onKidsInput, i
 import { viewStudio, afterStudioRender, studioActions, onStudioInput, reportPreset } from './studio.js';
 import {
   $, esc, fmt, fmtLong, hue, plural, byText, toast, state, hooks, getTrack, go,
-  coverUrl, coverHTML, groupCover, setRangeP, openSheet, closeSheet, promptSheet, confirmSheet,
+  coverUrl, coverHTML, groupCover, setRangeP, skeleton, openSheet, closeSheet, promptSheet, confirmSheet,
 } from './core.js';
 
 const VERSION = '4.0.0';
@@ -102,22 +102,25 @@ const MIXES = [
 ];
 
 // ---------- Navigation ----------
+// group: the blocks of the side menu (side: false = reachable from the page heads instead). mobile: place in the bar at the bottom of a phone.
 const NAV = [
-  { id: 'home', label: 'Start', icon: 'home', mobile: true },
-  { id: 'search', label: 'Suchen', icon: 'search', mobile: true },
-  { id: 'discover', label: 'Entdecken', icon: 'explore' },
-  { id: 'audius', label: 'Freie Musik', icon: 'globe' },
-  { id: 'podcasts', label: 'Podcasts', icon: 'podcast', mobile: true },
-  { id: 'foryou', label: 'Für dich', icon: 'sparkle' },
-  { id: 'library', label: 'Bibliothek', icon: 'library', mobile: true },
-  { id: 'playlists', label: 'Playlists', icon: 'playlist' },
-  { id: 'recap', label: 'Rückblick', icon: 'chart' },
-  { id: 'radio', label: 'Radio', icon: 'radio' },
-  { id: 'studio', label: 'Sound-Studio', icon: 'tune' },
-  { id: 'drive', label: 'Fahrermodus', icon: 'car', action: 'drive' },
-  { id: 'fitness', label: 'Fitness', icon: 'fitness', action: 'fitness' },
-  { id: 'kids', label: 'Kinder-Modus', icon: 'kids', action: 'kids' },
-  { id: 'recognize', label: 'Song erkennen', icon: 'waves' },
+  { id: 'home', label: 'Start', icon: 'home', group: 'music', mobile: 1 },
+  { id: 'search', label: 'Suchen', icon: 'search', group: 'music', mobile: 2 },
+  { id: 'library', label: 'Bibliothek', icon: 'library', group: 'music', mobile: 4 },
+  { id: 'playlists', label: 'Playlists', icon: 'playlist', group: 'music' },
+  { id: 'discover', label: 'Entdecken', icon: 'explore', group: 'find' },
+  { id: 'audius', label: 'Freie Musik', icon: 'globe', group: 'find' },
+  { id: 'radio', label: 'Radio', icon: 'radio', group: 'find' },
+  { id: 'podcasts', label: 'Podcasts', icon: 'podcast', group: 'find', mobile: 3 },
+  { id: 'foryou', label: 'Für dich', icon: 'sparkle', group: 'find' },
+  { id: 'recognize', label: 'Song erkennen', icon: 'waves', group: 'find', side: false },
+  { id: 'drive', label: 'Fahrermodus', icon: 'car', action: 'drive', group: 'modes' },
+  { id: 'party', label: 'Party', icon: 'party', action: 'party', group: 'modes' },
+  { id: 'fitness', label: 'Fitness', icon: 'fitness', action: 'fitness', group: 'modes' },
+  { id: 'kids', label: 'Kinder-Modus', icon: 'kids', action: 'kids', group: 'modes' },
+  { id: 'studio', label: 'Sound-Studio', icon: 'tune', group: 'own' },
+  { id: 'recap', label: 'Rückblick', icon: 'chart', group: 'own' },
+  // On a computer these three sit next to your name and in the player bar.
   { id: 'devices', label: 'Geräte', icon: 'devices', action: 'connect' },
   { id: 'account', label: 'Konto & Abo', icon: 'account' },
   { id: 'settings', label: 'Einstellungen', icon: 'settings' },
@@ -125,13 +128,18 @@ const NAV = [
 
 function renderNav() {
   const item = (n) => `<button class="nav-item" data-action="${n.action || 'nav'}" data-view="${n.id}">${icon(n.icon)}<span>${n.label}</span></button>`;
-  $('#side-nav').innerHTML = NAV.map(item).join('');
-  $('#bottom-nav').innerHTML = NAV.filter((n) => n.mobile).map(item).join('') + item({ id: 'more', label: 'Mehr', icon: 'grid' });
+  $('#side-nav').innerHTML = ['music', 'find', 'modes', 'own'].map((g) =>
+    `<div class="nav-group">${NAV.filter((n) => n.group === g && n.side !== false).map(item).join('')}</div>`).join('');
+  $('#bottom-nav').innerHTML = NAV.filter((n) => n.mobile).sort((x, y) => x.mobile - y.mobile).map(item).join('') + item({ id: 'more', label: 'Mehr', icon: 'grid' });
 }
 
 function viewMore() {
-  return `<h1>Mehr</h1><div class="more-list">${NAV.filter((n) => !n.mobile).map((n) =>
+  const list = (test) => `<div class="more-list">${NAV.filter((n) => !n.mobile && test(n)).map((n) =>
     `<button class="sheet-item" data-action="${n.action || 'nav'}" data-view="${n.id}">${icon(n.icon)}${n.label}</button>`).join('')}</div>`;
+  return `<h1>Mehr</h1>
+    <h2>Musik</h2>${list((n) => ['music', 'find'].includes(n.group))}
+    <h2>Modi</h2>${MODES_HTML()}
+    <h2>Klang und Konto</h2>${list((n) => !n.group || n.group === 'own')}`;
 }
 
 function parseRoute() {
@@ -148,8 +156,8 @@ function freeMusicTabs(active) {
 
 const VIEWS = {
   home: viewHome,
-  audius: () => freeMusicTabs('audius') + viewAudius(),
-  jamendo: () => freeMusicTabs('jamendo') + viewJamendo(),
+  audius: () => viewAudius(freeMusicTabs('audius')),
+  jamendo: () => viewJamendo(freeMusicTabs('jamendo')),
   library: viewLibrary,
   album: viewAlbum,
   artist: viewArtist,
@@ -184,11 +192,10 @@ function render() {
   // A new page fades in; re-renders of the same page (e.g. after a like) stay still.
   const key = `${view}/${state.route.param}`;
   if (key !== lastViewKey) { main.classList.remove('view-enter'); void main.offsetWidth; main.classList.add('view-enter'); lastViewKey = key; }
-  const fab = $('#rc-fab');
-  if (fab) { fab.hidden = view === 'recognize'; fab.classList.remove('away'); }
   const navView = { jamendo: 'audius', album: 'library', artist: 'library', playlist: 'playlists', premium: 'account', shared: 'playlists', podcast: 'podcasts' }[view] || view;
   document.querySelectorAll('.nav-item').forEach((el) => {
-    const on = el.dataset.view === navView;
+    const inBar = NAV.some((n) => n.mobile && n.id === navView);
+    const on = el.dataset.view === navView || (el.dataset.view === 'more' && !inBar);
     el.classList.toggle('active', on);
     if (on) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current');
   });
@@ -246,7 +253,7 @@ function trackRows(tracks, opts = {}) {
 function trackCards(tracks) {
   const key = registerList(tracks.map((t) => t.id));
   return `<div class="scroller">${tracks.map((t, i) => `
-    <button class="card" data-action="play-in" data-list="${key}" data-index="${i}">
+    <button class="card${t.id === player.currentId ? ' current' : ''}" data-id="${esc(t.id)}" data-action="play-in" data-list="${key}" data-index="${i}">
       ${coverHTML(t, 'md')}
       <div class="t">${esc(t.title)}</div>
       <div class="a">${esc(t.artist)}</div>
@@ -264,7 +271,7 @@ function albumCards(list, scroller = false) {
 
 function playlistCards(list, withNew = false) {
   return `<div class="grid">
-    ${withNew ? `<button class="card" data-action="new-playlist"><div class="cover md" style="--h:200">${icon('add')}</div><div class="t">Neue Playlist</div><div class="a">Erstellen</div></button>` : ''}
+    ${withNew ? `<button class="card" data-action="new-playlist"><div class="cover md blank">${icon('add')}</div><div class="t">Neue Playlist</div><div class="a">Erstellen</div></button>` : ''}
     ${withNew ? `<button class="card" data-action="nav" data-view="library" data-param="favs"><div class="cover md" style="--h:320">${icon('heart')}</div><div class="t">Lieblingssongs</div><div class="a">${plural(state.tracks.filter((t) => t.favorite).length, 'Titel', 'Titel')}</div></button>` : ''}
     ${list.map((p) => `
     <button class="card" data-action="nav" data-view="playlist" data-param="${esc(p.id)}">
@@ -335,8 +342,9 @@ function viewHome() {
   const added = [...state.tracks].sort((a, b) => b.addedAt - a.addedAt).slice(0, 15);
   const albs = albums();
   return `
-    <h1>${greet}</h1>
-    <p class="sub">${plural(state.tracks.length, 'Titel', 'Titel')} von ${plural(artists().length, 'Künstler', 'Künstlern')}, zusammen ${fmtLong(total)} Musik.</p>
+    <header class="page-head"><div><h1>${greet}</h1>
+      <p class="sub">${plural(state.tracks.length, 'Titel', 'Titel')} von ${plural(artists().length, 'Künstler', 'Künstlern')}, ${fmtLong(total)} Musik.</p></div>
+      <button class="btn" data-action="recognize" aria-label="Song erkennen" title="Song erkennen (Taste S)">${icon('waves')}<span class="hide-sm">Song erkennen</span></button></header>
     ${MODES_HTML()}
     ${recent.length ? `<h2>Zuletzt gehört</h2>${trackCards(recent)}` : ''}
     <section class="ai-banner">
@@ -461,7 +469,7 @@ function viewArtist() {
 }
 
 function viewPlaylists() {
-  return `<div class="row" style="margin-bottom:18px"><h1 style="margin:0">Playlists</h1></div>${playlistCards(state.playlists, true)}`;
+  return `<h1>Playlists</h1>${playlistCards(state.playlists, true)}`;
 }
 
 function viewPlaylist() {
@@ -548,9 +556,9 @@ function renderRadioList() {
   const el = $('#radio-list');
   if (!el) return;
   const r = state.radio;
-  if (r.loading) el.innerHTML = '<div class="empty">Sender werden geladen …</div>';
-  else if (r.error) el.innerHTML = `<div class="empty">${esc(r.error)}<br><br><button class="btn" data-action="radio-retry">Erneut versuchen</button></div>`;
-  else if (!r.results.length) el.innerHTML = '<div class="empty">Keine Sender gefunden</div>';
+  if (r.loading) el.innerHTML = skeleton(8);
+  else if (r.error) el.innerHTML = `<div class="empty">${icon('radio')}<b>${esc(r.error)}</b><p>Prüf deine Internetverbindung. Deine gespeicherte Musik läuft auch ohne Netz.</p><button class="btn" data-action="radio-retry">Erneut versuchen</button></div>`;
+  else if (!r.results.length) el.innerHTML = `<div class="empty">${icon('search')}<b>Keine Sender gefunden</b><p>Versuch einen anderen Namen oder tippe oben auf eine Richtung.</p></div>`;
   else el.innerHTML = stationRows(r.results);
 }
 
@@ -1068,7 +1076,7 @@ function updateTime() {
 
 function markCurrent() {
   const id = player.mode === 'radio' ? player.station?.id : player.mode === 'podcast' ? null : player.currentId;
-  document.querySelectorAll('.track[data-id]').forEach((el) => el.classList.toggle('current', el.dataset.id === id));
+  document.querySelectorAll('.track[data-id], .card[data-id]').forEach((el) => el.classList.toggle('current', el.dataset.id === id));
 }
 
 // The full-screen player slides up like a sheet and back down when closed.
@@ -1468,16 +1476,6 @@ document.addEventListener('keydown', (e) => {
   else if (e.key.toLowerCase() === 's') recognizeListen();
 });
 
-// The floating "Erkennen" button gets out of the way while scrolling down through a list.
-let lastScroll = 0;
-$('#main').addEventListener('scroll', (e) => {
-  const y = e.target.scrollTop;
-  const fab = $('#rc-fab');
-  if (Math.abs(y - lastScroll) < 6) return;
-  fab?.classList.toggle('away', y > lastScroll && y > 80);
-  lastScroll = y;
-}, { passive: true });
-
 // Drag & drop import (desktop).
 let dragDepth = 0;
 window.addEventListener('dragenter', (e) => {
@@ -1586,6 +1584,7 @@ async function boot() {
     toast('Speicher nicht verfügbar – privater Modus?');
   }
   render();
+  refreshSleeves().then((n) => { if (n) render(); }).catch(() => {});
   await player.restore();
   updatePlayerUI();
   refreshKids();

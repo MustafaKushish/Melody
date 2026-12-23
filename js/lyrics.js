@@ -183,7 +183,7 @@ export async function renderSing() {
         <input type="range" id="sing-vocals" min="0" max="100" step="5" value="${sing.vocals}" aria-label="Originalstimme" aria-valuenow="${sing.vocals}" aria-valuetext="${sing.vocals} %"></label>
       <button class="chip${player.mic ? ' on' : ''}" data-action="sing-mic">${icon('mic')}<span>${player.mic ? 'Mikro an' : 'Mikrofon'}</span></button>`}
       <div class="mic-meter" ${player.mic ? '' : 'hidden'}><i id="mic-level"></i></div>
-      <div class="sing-score" id="sing-score">${player.mic ? 'Sing los! 🎤' : ''}</div>
+      <div class="sing-score" id="sing-score">${player.mic ? 'Sing los!' : ''}</div>
     </div>
     <p class="muted small center">Tipp: Kopfhörer auf, Originalstimme runter – und du bist der Star.${player.analyser ? '' : ' Die Stimmentfernung braucht aktivierte Audio-Effekte.'}</p>`;
   hydrateIcons(el);
@@ -254,7 +254,7 @@ function tickSing(p, time) {
     if (passed > 0) {
       const sungPassed = [...sing.sung].filter((k) => k < i).length;
       const pct = Math.round((sungPassed / passed) * 100);
-      $('#sing-score').textContent = `Mitsing-Quote ${pct} % ${pct >= 80 ? '🔥' : pct >= 50 ? '🎤' : '🎵'}`;
+      $('#sing-score').textContent = `Mitsing-Quote ${pct} %`;
     }
   }
 }

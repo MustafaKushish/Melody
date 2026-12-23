@@ -75,7 +75,7 @@ async function identify(pcm) {
   }
   R.result = result;
   if (!result.none) {
-    toast(`🎵 ${result.title} – ${result.artist}`);
+    toast(`${result.title} – ${result.artist}`);
     remember({ title: result.title, artist: result.artist, cover: result.cover, source: result.source, catalogId: result.catalogId, links: result.links });
     if ('vibrate' in navigator) navigator.vibrate(80);
   }
@@ -150,7 +150,7 @@ export async function listen() {
         player.duck(false);
         R.result = { ...hit, recordedAt: recStart };
         remember({ title: hit.title, artist: hit.artist, cover: hit.cover, source: 'melody', catalogId: hit.catalogId });
-        toast(`🎵 ${hit.title} – ${hit.artist}`);
+        toast(`${hit.title} – ${hit.artist}`);
         if ('vibrate' in navigator) navigator.vibrate(80);
         R.busy = false;
         render();
@@ -247,8 +247,6 @@ function render() {
     hooks.render();
     main.scrollTop = top;
   }
-  const fab = $('#rc-fab');
-  if (fab) fab.classList.toggle('busy', R.busy);
 }
 
 export const recognizeActions = {
@@ -275,7 +273,7 @@ export const recognizeActions = {
     if (item) item.wish = true;
     try { localStorage.setItem(HIST_KEY, JSON.stringify(h)); } catch { /* ignore */ }
     if (!DEMO) api('/wishes', { method: 'POST', body: { title: R.result.title, artist: R.result.artist } }).catch(() => {});
-    toast('Auf deiner Wunschliste ♡');
+    toast('Auf deiner Wunschliste');
     render();
   },
   'rc-open': (el) => {

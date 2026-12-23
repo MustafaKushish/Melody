@@ -43,10 +43,11 @@ function popularHTML() {
   }).join('') + `<p class="muted small">Basierend auf ${popular.total} Hörer${popular.total === 1 ? '' : 'n'}.</p>`;
 }
 
+const BIPOLAR = ['filter', 'width', 'rate']; // zero is in the middle
 function slider(key, label, min, max, step, value, fmt) {
   const text = fmt(value);
   return `<label class="knob"><span>${label}<b id="v-${key}">${text}</b></span>
-    <input type="range" data-dj="${key}" min="${min}" max="${max}" step="${step}" value="${value}" aria-label="${label}" aria-valuenow="${value}" aria-valuetext="${text}"></label>`;
+    <input type="range" data-dj="${key}"${BIPOLAR.includes(key) ? ' data-bi' : ''} min="${min}" max="${max}" step="${step}" value="${value}" aria-label="${label}" aria-valuenow="${value}" aria-valuetext="${text}"></label>`;
 }
 
 const FMT = {
@@ -67,7 +68,7 @@ export function viewStudio() {
     ${isIOS ? `<div class="panel"><h3>Auf iPhone und iPad ohne Klangeffekte</h3><p>Damit die Musik zuverlässig läuft – auch im Hintergrund, bei gesperrtem Bildschirm und bei Songs aus dem Netz –, spielt Melody hier ohne Equalizer und DJ-Effekte. Auf Computer und Android sind sie verfügbar.</p></div>` : !s.fx ? `<div class="panel warn"><h3>Audio-Effekte sind aus</h3>
       <p>${isIOS ? 'Auf iPhone/iPad stoppt die Musik mit Effekten bei gesperrtem Bildschirm. Für Kopfhörer-Sessions trotzdem aktivieren?' : 'Aktiviere die Effekte, um Equalizer und DJ-Pult zu nutzen.'}</p>
       <button class="btn btn-primary" data-action="fx-on">Effekte aktivieren</button></div>` : ''}
-    <canvas id="studio-viz" width="900" height="90"></canvas>
+    <canvas id="studio-viz" aria-hidden="true"></canvas>
 
     <div class="panel">
       <div class="row"><h3 style="margin:0">${icon('star')} Melody-Sound · Empfohlen</h3><span class="spacer"></span>
@@ -77,7 +78,7 @@ export function viewStudio() {
         <button class="sound${s.preset === name && isMelody ? ' on' : ''}" data-action="sound" data-preset="${esc(name)}">
           ${name === DEFAULT_SOUND ? `<span class="badge">Standard</span>` : ''}
           <b>${esc(name.replace('Melody ', ''))}</b><small>${esc(x.desc)}</small>
-          <span class="mini-eq">${x.eq.map((g) => `<i style="height:${30 + g * 5}%"></i>`).join('')}</span>
+          <span class="mini-eq">${x.eq.map((g) => `<i style="height:${Math.min(100, Math.max(12, 40 + g * 9))}%"></i>`).join('')}</span>
         </button>`).join('')}</div>
     </div>
 
@@ -111,7 +112,7 @@ export function viewStudio() {
       <div class="presets">${Object.keys(EQ_PRESETS).map((p) => `<button class="chip${s.preset === p ? ' on' : ''}" data-action="sound" data-preset="${p}">${p}</button>`).join('')}</div>
       <div class="eq${s.eqOn ? '' : ' off'}">${BANDS.map((f, i) => `
         <label class="eq-band"><span>${s.eq[i] > 0 ? '+' : ''}${s.eq[i]}</span>
-          <input type="range" min="-12" max="12" step="1" value="${s.eq[i]}" data-band="${i}" aria-label="${f} Hz" aria-valuenow="${s.eq[i]}" aria-valuetext="${(s.eq[i] > 0 ? '+' : '') + s.eq[i]} dB">
+          <input type="range" data-bi min="-12" max="12" step="1" value="${s.eq[i]}" data-band="${i}" aria-label="${f} Hz" aria-valuenow="${s.eq[i]}" aria-valuetext="${(s.eq[i] > 0 ? '+' : '') + s.eq[i]} dB">
           <span>${f >= 1000 ? f / 1000 + 'k' : f}</span></label>`).join('')}</div>
     </div>`;
 }
@@ -126,28 +127,43 @@ function startStudioViz() {
   const canvas = $('#studio-viz');
   if (!canvas || vizOn) return;
   vizOn = true;
-  const g = canvas.getContext('2d');
+  const peaks = [];
+  let last = '';
   const draw = () => {
     const c = $('#studio-viz');
     if (!c) { vizOn = false; return; }
-    const W = c.width, H = c.height;
-    g.clearRect(0, 0, W, H);
-    if (player.analyser && player.playing && player.mode === 'library') {
-      const data = new Uint8Array(player.analyser.frequencyBinCount);
-      player.analyser.getByteFrequencyData(data);
-      const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
-      const n = 72, bw = W / n;
-      g.fillStyle = accent;
-      for (let i = 0; i < n; i++) {
-        const v = data[Math.floor((i / n) ** 1.5 * data.length * 0.9)] / 255;
-        const h = Math.max(2, v * H);
-        g.fillRect(i * bw + 1, (H - h) / 2, bw - 2, h);
-      }
-    } else {
-      g.fillStyle = 'rgba(128,128,160,.35)';
-      g.fillRect(0, H / 2 - 1, W, 2);
-    }
     requestAnimationFrame(draw);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const W = Math.round(c.clientWidth * dpr), H = Math.round(c.clientHeight * dpr);
+    if (!W || !H) return;
+    const live = player.analyser && player.playing && player.mode === 'library';
+    const css = getComputedStyle(c);
+    const colors = [css.getPropertyValue('--accent').trim(), css.getPropertyValue('--accent-2').trim(), css.getPropertyValue('--meter-off').trim()];
+    // Nothing plays and everything has come to rest: leave the picture as it is.
+    const key = `${W}/${H}/${colors}`;
+    if (!live && key === last) return;
+    if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+    const g = c.getContext('2d');
+    g.clearRect(0, 0, W, H);
+    const n = Math.max(20, Math.min(56, Math.floor(c.clientWidth / 15)));
+    const rows = 12, gap = 2 * dpr, bw = (W + gap) / n, rh = (H + gap) / rows;
+    let data = null;
+    if (live) {
+      data = new Uint8Array(player.analyser.frequencyBinCount);
+      player.analyser.getByteFrequencyData(data);
+    }
+    let rest = true;
+    for (let i = 0; i < n; i++) {
+      const v = data ? data[Math.floor((i / n) ** 1.7 * data.length * 0.8)] / 255 : 0;
+      peaks[i] = Math.max(v, (peaks[i] || 0) - 0.012);
+      if (peaks[i] > 0) rest = false;
+      const lit = Math.round(v * rows), top = Math.ceil(peaks[i] * rows) - 1;
+      for (let k = 0; k < rows; k++) {
+        g.fillStyle = k < lit || (k === top && top > 0) ? colors[k >= rows - 3 ? 1 : 0] : colors[2];
+        g.fillRect(Math.round(i * bw), Math.round(H - (k + 1) * rh + gap), Math.round(bw - gap), Math.round(rh - gap));
+      }
+    }
+    last = !live && rest ? key : '';
   };
   requestAnimationFrame(draw);
 }

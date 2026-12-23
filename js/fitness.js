@@ -432,7 +432,7 @@ function pickerHTML() {
       <h1>Was trainierst du heute?</h1>
       <div class="ft-week" aria-label="Wochenziel">
         <div class="ft-week-bar"><i style="width:${Math.min(100, (week.length / goal) * 100)}%"></i></div>
-        <span>${week.length >= goal ? `Wochenziel geschafft: ${week.length} von ${goal} 💪` : `Diese Woche: ${week.length} von ${goal} Trainings`}${mins ? ` · ${mins} Min.` : ''}${streak > 1 ? ` · 🔥 ${streak} Wochen in Folge` : ''}</span>
+        <span>${week.length >= goal ? `Wochenziel geschafft: ${week.length} von ${goal}` : `Diese Woche: ${week.length} von ${goal} Trainings`}${mins ? ` · ${mins} Min.` : ''}${streak > 1 ? ` · 🔥 ${streak} Wochen in Folge` : ''}</span>
       </div>
       ${resumable ? `<div class="tr-resume">${icon('timer')}<span>Unterbrochenes Training: <b>${esc(draft.tr.dayName || 'Krafttraining')}</b> · ${plural(draft.tr.items.reduce((a, x) => a + x.done.length, 0), 'Satz', 'Sätze')}</span>
         <button class="btn btn-primary" data-action="tr-resume">Fortsetzen</button><button class="icon-btn" data-action="tr-discard" aria-label="Verwerfen">${icon('close')}</button></div>` : ''}
@@ -584,7 +584,7 @@ function summaryHTML() {
     <div class="ft-pick tr-sum">
       <h1>Stark gemacht!</h1>
       <div class="tr-stats"><div><b>${Math.round(r.session.secs / 60)}</b><span>Min.</span></div><div><b>${st.sets}</b><span>Sätze</span></div><div><b>${fmtKg(st.volume)}</b><span>kg bewegt</span></div></div>
-      ${r.prs.length ? `<p class="fb-pr">🏆 Neue Rekorde: ${esc(r.prs.join(', '))}</p>` : ''}
+      ${r.prs.length ? `<p class="fb-pr">Neue Rekorde: ${esc(r.prs.join(', '))}</p>` : ''}
       ${r.skipped.length ? `<p class="fb-tip">Nicht ganz fertig: ${esc(r.skipped.join(', '))}. Kein Problem – lieber sauber als erzwungen.</p>` : ''}
       <h2>Beim nächsten Mal</h2>
       <ol class="tr-preview">${r.nextUp.map((x) => `<li><b>${esc(exName(x.ex, s.custom))}</b><span>heute ${x.sets.map((q) => (q.kg ? `${fmtKg(q.kg)}×${q.reps}` : q.reps)).join(', ')}</span><small class="t-${x.sug.trend}">${esc(x.sug.note)}</small></li>`).join('')}</ol>
@@ -763,7 +763,7 @@ async function stop({ keepDraft = false } = {}) {
     const h = history();
     h.unshift({ name: summary ? `${F.w.name} · ${summary.session.dayName}` : F.w.name, at: now(), secs, songs: F.songs.size, rounds: F.w.timer === 'interval' ? F.round : 0, sets: F.sets, vol: summary?.stats.volume || 0 });
     save(HIST_KEY, h.slice(0, 100));
-    if (!summary) toast(`Training gespeichert: ${Math.round(secs / 60)} Min. · ${plural(F.songs.size, 'Song', 'Songs')} 💪`);
+    if (!summary) toast(`Training gespeichert: ${Math.round(secs / 60)} Min. · ${plural(F.songs.size, 'Song', 'Songs')}`);
   }
   const s = F.saved;
   if (s) {
@@ -863,7 +863,7 @@ export const fitnessActions = {
     if (!best) return;
     player.addNext([best.id]);
     player.next();
-    toast(`⚡ Power-Song: ${best.title}`);
+    toast(`Power-Song: ${best.title}`);
   },
   'fit-motion': () => (F.motion ? (window.removeEventListener('devicemotion', onMotion), (F.motion = false), render()) : startMotion()),
   'fit-screen': () => {

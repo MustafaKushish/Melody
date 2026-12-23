@@ -84,8 +84,17 @@ export function groupCover(tracks, size, seed, ico = 'note', round = false) {
 
 export function setRangeP(input) {
   const min = +input.min || 0, max = +input.max || 100;
-  input.style.setProperty('--p', ((input.value - min) / (max - min)) * 100 + '%');
+  const p = ((input.value - min) / (max - min)) * 100;
+  input.style.setProperty('--p', p + '%');
+  // Controls with a zero in the middle light up from the middle.
+  if (input.dataset.bi !== undefined) {
+    input.style.setProperty('--from', Math.min(50, p) + '%');
+    input.style.setProperty('--to', Math.max(50, p) + '%');
+  }
 }
+
+// Placeholder rows while a list is on its way
+export const skeleton = (n = 6) => `<div class="aud-loading" role="status" aria-label="Wird geladen">${'<div class="aud-skel"></div>'.repeat(n)}</div>`;
 
 // ---------- Sheets (menus & dialogs) ----------
 let sheetResolve = null;

@@ -897,16 +897,6 @@ a { color: var(--accent-ink); }
 .fit-m { background: linear-gradient(135deg, #ea580c, #be123c); }
 @media (min-width: 601px) { .modes { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); } }
 
-/* Floating "Erkennen" button – on every page, above the player */
-.rc-fab {
-  position: fixed; z-index: 45; right: 18px; bottom: calc(var(--player) + var(--bottom-nav) + var(--safe-b) + 18px);
-  width: 58px; height: 58px; border-radius: 50%; border: 0; color: #fff; display: flex; align-items: center; justify-content: center;
-  background: conic-gradient(from 200deg, var(--accent), var(--accent-2), var(--accent)); box-shadow: 0 8px 24px rgba(0, 0, 0, .35);
-}
-.rc-fab .ico { width: 28px; height: 28px; }
-.rc-fab.busy { animation: rc-pulse 1s infinite; }
-@keyframes rc-pulse { 50% { transform: scale(1.1); box-shadow: 0 0 0 12px color-mix(in srgb, var(--accent) 25%, transparent); } }
-@media (max-width: 800px) { .rc-fab { right: 14px; bottom: calc(var(--player) + var(--bottom-nav) + var(--safe-b) + 16px); width: 52px; height: 52px; } }
 
 .rc { display: flex; flex-direction: column; align-items: center; text-align: center; }
 .rc .sub { max-width: 46ch; }
@@ -1544,9 +1534,6 @@ kbd { font: 600 13px/1 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 
 }
 button, .track, .card, .chip, .nav-item { touch-action: manipulation; }
 /* Floating "Erkennen" button slides away while scrolling down, comes back when scrolling up. */
-.rc-fab { transition: transform .25s, opacity .25s; }
-.rc-fab.away { transform: translateY(calc(100% + 40px)) scale(.6); opacity: 0; pointer-events: none; }
-@media (max-width: 800px) { .rc-fab { width: 50px; height: 50px; } .rc-fab .ico { width: 24px; height: 24px; } }
 #now-playing .np-head, #now-playing .np-art, #np-cover { touch-action: none; }
 
 /* Phone in landscape: compact sidebar, full-screen player in two columns, party fits on screen */
