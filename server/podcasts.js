@@ -2,20 +2,27 @@
 import dns from 'node:dns/promises';
 import net from 'node:net';
 import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { HttpError } from './auth.js';
 
 const ALLOW_PRIVATE = process.env.MELODY_ALLOW_PRIVATE_FETCH === '1'; // tests only
 const UA = 'Melody/2.0 Podcast (+https://github.com/MustafaKushish/Melody)';
 
+// Address ranges that are not on the public internet. IPv4 rules also match IPv4-mapped IPv6 (::ffff:7f00:1).
+const BLOCKED = new net.BlockList();
+for (const [range, bits] of [
+  ['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12],
+  ['192.0.0.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['224.0.0.0', 3],
+]) BLOCKED.addSubnet(range, bits, 'ipv4');
+for (const [range, bits] of [
+  ['::', 96], // ::, ::1 and IPv4-compatible
+  ['64:ff9b::', 96], ['64:ff9b:1::', 48], ['2001::', 32], ['2002::', 16], // tunnels that embed an IPv4 address
+  ['fc00::', 7], ['fe80::', 10], ['fec0::', 10], ['ff00::', 8],
+]) BLOCKED.addSubnet(range, bits, 'ipv6');
+
 function privateIp(ip) {
-  if (net.isIPv4(ip)) {
-    const [a, b] = ip.split('.').map(Number);
-    return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
-  }
-  const v = ip.toLowerCase();
-  if (v.startsWith('::ffff:')) return privateIp(v.slice(7));
-  return v === '::1' || v === '::' || v.startsWith('fc') || v.startsWith('fd') || v.startsWith('fe80');
+  const family = net.isIP(ip);
+  return !family || BLOCKED.check(ip, family === 6 ? 'ipv6' : 'ipv4');
 }
 
 // Only public http(s) addresses – the server must never be tricked into calling internal services.
@@ -97,7 +104,9 @@ export async function proxyMedia(url, res, range) {
   const headers = { 'Content-Type': type, 'Cache-Control': 'no-store' };
   for (const h of ['content-length', 'content-range', 'accept-ranges']) if (r.headers.get(h)) headers[h] = r.headers.get(h);
   res.writeHead(r.status, headers);
-  Readable.fromWeb(r.body).pipe(res);
+  if (!r.body) { res.end(); return; }
+  // The source may break off, time out, or the listener may leave: end this download only, never the server.
+  await pipeline(Readable.fromWeb(r.body), res).catch(() => res.destroy());
 }
 
 export { checkUrl, privateIp };

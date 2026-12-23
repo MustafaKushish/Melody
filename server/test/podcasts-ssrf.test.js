@@ -17,7 +17,7 @@ after(() => server.close());
 
 test('Feed-Proxy blockiert interne Adressen (SSRF-Schutz)', async () => {
   for (const url of ['http://127.0.0.1/', 'http://localhost:8080/', 'http://10.0.0.5/feed', 'http://169.254.169.254/latest/meta-data/',
-    'http://[::1]/', 'file:///etc/passwd', 'http://192.168.1.1/', 'gopher://x', 'http://user:pw@example.com/']) {
+    'http://[::1]/', 'http://[::ffff:127.0.0.1]:8080/', 'http://[::ffff:a9fe:a9fe]/', 'file:///etc/passwd', 'http://192.168.1.1/', 'gopher://x', 'http://user:pw@example.com/']) {
     const r = await fetch(base + '/api/podcasts/feed?url=' + encodeURIComponent(url), { headers: { cookie } });
     assert.equal(r.status, 400, url);
   }
@@ -28,9 +28,9 @@ test('Feed-Proxy blockiert interne Adressen (SSRF-Schutz)', async () => {
 });
 
 test('IP-Prüfung erkennt private Bereiche', () => {
-  for (const ip of ['127.0.0.1', '10.1.2.3', '172.20.0.1', '192.168.0.1', '169.254.1.1', '100.64.0.1', '::1', 'fd00::1', 'fe80::1', '::ffff:127.0.0.1', '0.0.0.0'])
+  for (const ip of ['127.0.0.1', '10.1.2.3', '172.20.0.1', '192.168.0.1', '169.254.1.1', '100.64.0.1', '::1', 'fd00::1', 'fe80::1', '::ffff:127.0.0.1', '::ffff:7f00:1', '::ffff:a00:5', '64:ff9b::7f00:1', 'febf::1', '0.0.0.0'])
     assert.equal(privateIp(ip), true, ip);
-  for (const ip of ['93.184.216.34', '8.8.8.8', '2606:4700::1111']) assert.equal(privateIp(ip), false, ip);
+  for (const ip of ['93.184.216.34', '8.8.8.8', '2606:4700::1111', '::ffff:808:808']) assert.equal(privateIp(ip), false, ip);
 });
 
 test('Podcast-Funktionen nur mit Konto', async () => {

@@ -9,6 +9,11 @@ const origin = http.createServer((req, res) => {
   if (req.url === '/feed') { res.writeHead(200, { 'Content-Type': 'application/rss+xml' }); return res.end(feed); }
   if (req.url === '/moved') { res.writeHead(301, { Location: '/feed' }); return res.end(); }
   if (req.url === '/ep1.mp3') { res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': mp3.length }); return res.end(mp3); }
+  if (req.url === '/abbruch.mp3') {
+    res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': mp3.length });
+    res.write(mp3.subarray(0, 100));
+    return setTimeout(() => res.destroy(), 50);
+  }
   if (req.url === '/page') { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end('<html>keine rss</html>'); }
   res.writeHead(404); res.end();
 });
@@ -43,4 +48,12 @@ test('Folge wird zum Herunterladen durchgereicht', async () => {
   assert.equal(r.status, 200);
   assert.equal(r.headers.get('content-type'), 'audio/mpeg');
   assert.equal((await r.arrayBuffer()).byteLength, 5000);
+});
+
+test('Abgebrochener Download beendet den Server nicht', async () => {
+  await assert.rejects(async () => {
+    const r = await fetch(base + '/api/podcasts/media?url=' + encodeURIComponent(o + '/abbruch.mp3'), { headers: { cookie } });
+    await r.arrayBuffer();
+  });
+  assert.equal((await fetch(base + '/api/health')).status, 200);
 });

@@ -1,0 +1,31 @@
+# Führt alle Tests aus: bei jedem Push auf einen Branch, bei Pull Requests und vor jeder Veröffentlichung
+# (pages.yml und windows.yml rufen diese Datei auf).
+name: Tests
+
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Die Tests zu Tempo und Song-Erkennung wandeln Audio mit ffmpeg um
+      - name: ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Abhängigkeiten
+        working-directory: server
+        run: npm ci
+      - name: Tests
+        working-directory: server
+        run: npm test

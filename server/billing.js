@@ -49,8 +49,17 @@ function recordPayment(userId, kind, amountCents, reference) {
     .run(userId, kind, amountCents, reference, now());
 }
 
+const isLive = (status) => ['active', 'trialing', 'past_due'].includes(status);
+
 function hasRenewingSubscription(u) {
-  return u.stripe_sub && ['active', 'trialing', 'past_due'].includes(u.sub_status) && !u.cancel_at_period_end;
+  return u.stripe_sub && isLive(u.sub_status) && !u.cancel_at_period_end;
+}
+
+// Cancelled but still running: a new subscription starts billing when the paid time ends, so nobody pays twice.
+// Stripe needs at least 48 hours of lead time (plus some margin for the checkout itself); below that it starts now.
+function billingStart(u) {
+  const running = u.stripe_sub && isLive(u.sub_status) && u.cancel_at_period_end;
+  return running && u.premium_until > now() + 72 * 3600000 ? Math.floor(u.premium_until / 1000) : null;
 }
 
 // ---------- Checkout ----------
@@ -60,8 +69,10 @@ export async function checkout(user, { kind, id }) {
   if (item.student && !isStudentVerified(user)) {
     throw new HttpError(403, 'Bitte bestätige zuerst, dass du Schüler, Azubi oder Student bist.');
   }
-  if (kind === 'plan' && hasRenewingSubscription(user) && user.plan === id) {
-    throw new HttpError(409, 'Dieses Abo hast du bereits.');
+  if (kind === 'plan' && hasRenewingSubscription(user)) {
+    throw new HttpError(409, user.plan === id
+      ? 'Dieses Abo hast du bereits.'
+      : 'Du hast schon ein laufendes Abo. Kündige es zuerst unter Konto → „Abo verwalten“, dann kannst du wechseln.');
   }
 
   if (!stripe) {
@@ -97,6 +108,7 @@ export async function checkout(user, { kind, id }) {
     metadata: { userId: String(user.id), kind, id },
   };
 
+  const startsAt = kind === 'plan' ? billingStart(user) : null;
   const session = kind === 'plan'
     ? await stripe.checkout.sessions.create({
       ...common,
@@ -110,7 +122,7 @@ export async function checkout(user, { kind, id }) {
           product_data: { name: item.name },
         },
       }],
-      subscription_data: { metadata: { userId: String(user.id), plan: id } },
+      subscription_data: { metadata: { userId: String(user.id), plan: id }, ...(startsAt ? { trial_end: startsAt } : {}) },
       success_url: `${PUBLIC_URL}/#/account?checkout=success`,
       cancel_url: `${PUBLIC_URL}/#/premium?checkout=cancel`,
     })
@@ -146,7 +158,8 @@ export function redeemVoucher(user, rawCode) {
   return tx(() => {
     const v = db.prepare('SELECT * FROM vouchers WHERE code = ?').get(code);
     if (!v) throw new HttpError(404, 'Dieser Gutscheincode ist ungültig.');
-    if (v.redeemed_by) throw new HttpError(409, 'Dieser Gutschein wurde bereits eingelöst.');
+    // redeemed_by becomes NULL when that account is deleted; redeemed_at stays.
+    if (v.redeemed_at) throw new HttpError(409, 'Dieser Gutschein wurde bereits eingelöst.');
     const u = getUser(user.id);
     if (hasRenewingSubscription(u)) {
       throw new HttpError(409, 'Du hast ein laufendes Abo. Kündige es zuerst oder verschenke den Gutschein.');
@@ -178,6 +191,8 @@ export async function webhook(rawBody, signature) {
   }
   const o = event.data.object;
   switch (event.type) {
+    // Delayed methods (SEPA) complete the checkout unpaid and confirm the payment days later.
+    case 'checkout.session.async_payment_succeeded':
     case 'checkout.session.completed': {
       const userId = Number(o.metadata?.userId || o.client_reference_id);
       if (!userId || !getUser(userId)) break;
@@ -190,7 +205,7 @@ export async function webhook(rawBody, signature) {
             if (!existed) recordPayment(userId, `voucher-${item.id}`, o.amount_total, o.id);
           });
         }
-      } else if (o.mode === 'subscription') {
+      } else if (o.mode === 'subscription' && event.type === 'checkout.session.completed') {
         db.prepare('UPDATE users SET stripe_sub = ?, plan = ?, sub_status = ?, cancel_at_period_end = 0 WHERE id = ?')
           .run(o.subscription, o.metadata?.id || null, 'active', userId);
       }
@@ -216,6 +231,9 @@ export async function webhook(rawBody, signature) {
     case 'customer.subscription.deleted': {
       const u = db.prepare('SELECT * FROM users WHERE stripe_customer = ?').get(o.customer);
       if (u) {
+        // After a plan change the old subscription still sends events; they must not overwrite the new one.
+        const outdated = u.stripe_sub && u.stripe_sub !== o.id && isLive(u.sub_status);
+        if (outdated && event.type !== 'customer.subscription.created') break;
         db.prepare('UPDATE users SET stripe_sub = ?, sub_status = ?, cancel_at_period_end = ?, plan = COALESCE(?, plan) WHERE id = ?')
           .run(o.id, o.status, o.cancel_at_period_end ? 1 : 0, o.metadata?.plan || null, u.id);
       }

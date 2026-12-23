@@ -13,7 +13,7 @@ import { findLyrics } from './lyrics.js';
 import { recognize, recognitionEnabled, addWish, topWishes } from './recognize.js';
 import { searchPodcasts, proxyFeed, proxyMedia } from './podcasts.js';
 import { openStream, updateState, command, dropSession, dropUser } from './connect.js';
-import { PORT, PUBLIC_URL, DEMO_PAYMENTS, TRUST_PROXY, STUDENT_AUTO_APPROVE, ADMIN_TOKEN } from './config.js';
+import { PORT, PUBLIC_URL, DEMO_PAYMENTS, TRUST_PROXY, CLIENT_IP_HEADER, STUDENT_AUTO_APPROVE, ADMIN_TOKEN } from './config.js';
 import crypto from 'node:crypto';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -49,6 +49,8 @@ route('POST', '/api/auth/register', ({ req, body, res, ip }) => {
 
 route('POST', '/api/auth/login', ({ body, res, ip }) => {
   rateLimit(`login:${ip}`, 10, 600000);
+  // Per account as well, so switching addresses doesn't allow endless password guessing.
+  rateLimit(`login-mail:${String(body.email || '').trim().toLowerCase().slice(0, 254)}`, 20, 900000);
   const id = login(body);
   res.setHeader('Set-Cookie', sessionCookie(createSession(id), SECURE));
   return { account: publicAccount(getUser(id)) };
@@ -232,15 +234,31 @@ function readBody(req, limit = 2 * 1024 * 1024) {
   });
 }
 
+// The first X-Forwarded-For entries come from the client and can be forged; the last one is added by our own proxy.
+function clientIp(req) {
+  if (TRUST_PROXY) {
+    const direct = CLIENT_IP_HEADER && String(req.headers[CLIENT_IP_HEADER] || '').trim();
+    const ip = direct || String(req.headers['x-forwarded-for'] || '').split(',').pop().trim();
+    if (ip) return ip;
+  }
+  return req.socket.remoteAddress;
+}
+
 export const server = http.createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'microphone=(self), camera=()');
-  const url = new URL(req.url, 'http://x');
-  if (!url.pathname.startsWith('/api/')) {
-    if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, '', 'text/plain');
-    return serveStatic(req, res, url.pathname);
+  let url;
+  try {
+    url = new URL(req.url, 'http://x');
+    if (!url.pathname.startsWith('/api/')) {
+      if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, '', 'text/plain');
+      return serveStatic(req, res, url.pathname);
+    }
+  } catch {
+    // Malformed address (e.g. "/%", "//" or a null byte): must never take the server down.
+    return send(res, 400, 'Ungültige Adresse', 'text/plain; charset=utf-8');
   }
   const r = routes.find((x) => x.method === req.method && x.p === url.pathname);
   try {
@@ -255,8 +273,7 @@ export const server = http.createServer(async (req, res) => {
         try { body = rawBody.length ? JSON.parse(rawBody) : {}; } catch { throw new HttpError(400, 'Ungültiges JSON.'); }
       }
     }
-    // Only trust X-Forwarded-For behind a known reverse proxy, otherwise clients could dodge rate limits.
-    const ip = (TRUST_PROXY && req.headers['x-forwarded-for']?.split(',')[0].trim()) || req.socket.remoteAddress;
+    const ip = clientIp(req);
     const out = await r.handler({ req, res, body, rawBody, query: url.searchParams, ip });
     if (out === STREAMED) return;
     res.setHeader('Cache-Control', 'no-store');

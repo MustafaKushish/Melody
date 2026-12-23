@@ -250,15 +250,15 @@ Melody braucht jetzt einen kleinen Node-Server, weil Konten und Zahlungen dort v
 
 Wichtig für den Betrieb:
 1. Umgebungsvariablen aus `server/.env.example` setzen (`PUBLIC_URL`, `NODE_ENV=production`, `STRIPE_*`, `ANTHROPIC_API_KEY`).
-2. Hinter einem Proxy (nginx, Render, Fly …) `TRUST_PROXY=1` setzen.
+2. Hinter einem Proxy (nginx, Render, Fly …) `TRUST_PROXY=1` setzen. Melody nimmt dann den letzten Eintrag aus `X-Forwarded-For`. Liegen mehrere Proxys davor, zusätzlich `CLIENT_IP_HEADER` auf den Header mit der echten Besucher-Adresse setzen (Cloudflare und Render: `cf-connecting-ip`, in `render.yaml` schon eingetragen).
 3. Die Datenbank `server/data/melody.db` (bzw. `MELODY_DB`) auf einem dauerhaften Laufwerk ablegen und **täglich sichern**.
 4. Immer **HTTPS** verwenden.
 5. Melody Connect nutzt eine dauerhafte Verbindung (`/api/connect/stream`). Bei nginx sorgt der Header `X-Accel-Buffering: no` automatisch dafür, dass nichts gepuffert wird; ein `proxy_read_timeout` von mindestens 60 s genügt (der Server sendet alle 25 s ein Lebenszeichen). Bei mehreren Server-Instanzen müssen alle Geräte eines Kontos auf derselben Instanz landen (Sticky Sessions) oder die Verbindungen über Redis verteilt werden.
 
 ### Stripe einrichten
 1. Konto auf [stripe.com](https://stripe.com) anlegen und den geheimen Schlüssel als `STRIPE_SECRET_KEY` hinterlegen.
-2. Webhook anlegen: `https://deine-domain/api/stripe/webhook` mit den Events `checkout.session.completed`, `invoice.paid`, `customer.subscription.created`, `customer.subscription.updated` und `customer.subscription.deleted`. Das Signing Secret wird zu `STRIPE_WEBHOOK_SECRET`.
-3. Im Stripe-Dashboard das **Kundenportal** aktivieren (Kündigen, Planwechsel, Rechnungen).
+2. Webhook anlegen: `https://deine-domain/api/stripe/webhook` mit den Events `checkout.session.completed`, `checkout.session.async_payment_succeeded` (Gutscheine per SEPA), `invoice.paid`, `customer.subscription.created`, `customer.subscription.updated` und `customer.subscription.deleted`. Das Signing Secret wird zu `STRIPE_WEBHOOK_SECRET`.
+3. Im Stripe-Dashboard das **Kundenportal** aktivieren (Kündigen, Zahlungsmethode, Rechnungen). Planwechsel im Portal nicht nötig: Kunden kündigen und wählen in Melody das neue Abo, das erst nach der schon bezahlten Zeit abgerechnet wird.
 4. Zahlungsarten aktivieren: Karte, PayPal, SEPA, Apple Pay und Google Pay.
 5. Unter Checkout die Zustimmung zu AGB und Widerrufsverzicht als Pflicht-Checkbox einschalten.
 

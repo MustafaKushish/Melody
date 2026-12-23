@@ -12,7 +12,10 @@ permissions:
   contents: write
 
 jobs:
+  test:
+    uses: ./.github/workflows/tests.yml
   build:
+    needs: test
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4

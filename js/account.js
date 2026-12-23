@@ -320,14 +320,18 @@ export async function afterAccountRender() {
   if (sessionId) {
     history.replaceState(null, '', '#/account');
     toast('Gutschein wird erstellt …', true);
+    let found = false;
     for (let i = 0; i < 10; i++) {
       const { voucher } = await api('/vouchers/session?id=' + encodeURIComponent(sessionId)).catch(() => ({}));
       if (voucher) {
         showVoucherCode(voucher.code, voucher.months);
+        found = true;
         break;
       }
       await new Promise((r) => setTimeout(r, 1500));
     }
+    // Bank debits (SEPA) are confirmed days later; the code then shows up in the list.
+    if (!found) toast('Deine Zahlung wird noch bestätigt. Bei SEPA dauert das einige Tage. Der Code erscheint dann unter „Meine gekauften Gutscheine“.');
   }
   loadMyVouchers();
 }
