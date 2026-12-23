@@ -36,6 +36,9 @@ Melody ist eine Musik-App für **iPhone, iPad, Android, Windows, macOS und Linux
 - **Mit Google Maps, Apple Karten oder Waze navigieren**: Unter der Suche wählst du die Navigations-App. Ziele öffnen sich dann direkt dort, die Musik von Melody läuft im Hintergrund weiter. Auch eine laufende Melody-Route lässt sich mit einem Tipp übergeben. (Eine Google-Karte direkt in Melody bräuchte einen kostenpflichtigen API-Schlüssel, und Google erlaubt darauf keine eigene Abbiege-Navigation.)
 - **Sprachansagen** („In 350 Metern links abbiegen auf Hauptstraße“). Die Musik wird dabei automatisch leiser.
 - **Sprachsteuerung**: „Nächster Song“, „Leiser“, „Spiel Sommerwind“, „Spiel Gute Laune“, „Navigiere nach Zeil 10“, „Wann kommen wir an?“, „Gefällt mir“.
+- **Freie Musik unterwegs**: Die Kachel „Freie Musik“ startet die aktuellen Trends von Audius, werbefrei. „Spiel …“ sucht erst in deiner Bibliothek und im Katalog, dann bei Audius und (mit Client-ID) Jamendo. Auch Genres gehen: „Spiel Hip-Hop“, „Spiel Jazz“.
+- **Song nicht dabei?** Im Stand oder für den Beifahrer erscheinen Knöpfe, die den Song in Spotify, YouTube Music oder Apple Music suchen.
+- **Funkloch**: Bleibt ein gestreamter Song hängen, spielt Melody mit den Songs weiter, die auf dem Gerät gespeichert sind.
 - **Sicherheit zuerst**: riesige Knöpfe, immer dunkel, Bildschirm bleibt an. **Ab 10 km/h sind Tippen und Suchen gesperrt.** Bedienen geht dann per Sprache, oder der **Beifahrer** schaltet die Sperre für 15 Minuten frei.
 - Hoch- und Querformat, damit es auch in einer Handyhalterung oder auf einem Tablet am Armaturenbrett passt.
 - Mit „Beenden“ geht es zurück; die Musik läuft weiter, auch im Hintergrund.
@@ -316,6 +319,7 @@ js/player.js               Audio-Engine: 2 Decks, Crossfade, Effekte, Stimmentfe
 js/db.js, js/tags.js       Lokale Musikbibliothek, ID3-Tags & Cover
 js/catalog.js, js/share.js Melody-Katalog, Downloads, geteilte Playlists
 js/drive.js, js/party.js   Fahrermodus (Karte, Navigation, Sprache), Party-Modus
+js/drive-music.js          Musikwünsche per Sprache, Funkloch-Erkennung im Fahrermodus
 js/fitness.js, js/bpm.js   Fitness-Modus, Tempo-Erkennung
 js/fx.js                   Cover-Farben, Schallplatte und Takt-Glühen des Players
 js/trainer.js              Fitness-Trainer: Übungen, Pläne, Tipps, Steigerung
