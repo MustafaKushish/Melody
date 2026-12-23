@@ -827,12 +827,20 @@ a { color: var(--accent); }
 .dv-btn.small { min-height: 56px; width: 56px; border-radius: 16px; flex: none; }
 .dv-btn.small .ico { width: 28px; height: 28px; }
 .dv-btn.fav { color: #f472b6; }
-.dv-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-.dv-tile { min-height: 70px; border: 0; border-radius: 18px; color: #fff; font-weight: 800; font-size: 15px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: linear-gradient(135deg, var(--c1), var(--c2)); }
+.dv-tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+.dv-tiles[hidden], .dv-miss[hidden] { display: none; }
+.dv-miss { background: #10151e; border-radius: 22px; padding: 12px; }
+.dv-miss-head { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 700; }
+.dv-miss-head span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.dv-miss-close { width: 48px; height: 48px; flex: none; border: 0; border-radius: 14px; background: #1a1f2b; color: #f5f7fa; display: flex; align-items: center; justify-content: center; }
+.dv-miss-apps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+.dv-miss-app { min-height: 60px; padding: 6px; border-radius: 16px; background: #f5f7fa; color: #05070b; font-weight: 800; font-size: 15px; text-align: center; text-decoration: none; display: flex; align-items: center; justify-content: center; }
+.dv-tile { grid-column: span 2; min-height: 70px; border: 0; border-radius: 18px; color: #fff; font-weight: 800; font-size: 15px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: linear-gradient(135deg, var(--c1), var(--c2)); }
+.dv-tile:nth-child(n + 4) { grid-column: span 3; }
 .dv-tile .ico { width: 26px; height: 26px; }
 .drive.moving .dv-tiles { opacity: .9; }
-@media (max-width: 480px) { .dv-tiles { grid-template-columns: repeat(2, 1fr); } .dv-tile { min-height: 58px; } .dv-btn { min-height: 66px; } .dv-exit span { display: none; } }
-@media (orientation: landscape) and (max-height: 500px) { .dv-tiles { display: none; } .cover.dv { width: 56px; } }
+@media (max-width: 480px) { .dv-tiles { gap: 8px; } .dv-tile { min-height: 58px; font-size: 13px; } .dv-btn { min-height: 66px; } .dv-exit span { display: none; } }
+@media (orientation: landscape) and (max-height: 500px) { .dv-tiles { display: none; } .dv-miss { padding: 8px 10px; } .dv-miss-head { font-size: 14px; } .dv-miss-head span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .dv-miss-close { height: 40px; } .dv-miss-apps { margin-top: 6px; } .dv-miss-app { min-height: 48px; font-size: 14px; line-height: 1.15; } .cover.dv { width: 56px; } }
 
 /* Party */
 .party {

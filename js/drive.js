@@ -5,6 +5,9 @@ import { icon, hydrateIcons, setIcon } from './icons.js';
 import { $, esc, toast, state, getTrack, coverHTML, hooks, hue } from './core.js';
 import { loadCatalog, ensureTracks, playable } from './catalog.js';
 import { MOODS, localMix } from './foryou.js';
+import { GENRES, trending, search as searchAudius } from './audius.js';
+import { search as searchJamendo } from './jamendo.js';
+import { cleanWish, playWish, genreOf, wantsFree, moodOf, matching, onDevice, MUSIC_APPS, createWatchdog } from './drive-music.js';
 
 const DEFAULT_GEO = {
   // Free OpenStreetMap services – for many users switch to a paid provider (MapTiler, Stadia, own OSRM).
@@ -42,6 +45,7 @@ const D = {
   open: false, map: null, marker: null, line: null, watch: null, pos: null, speed: 0, moving: false,
   passengerUntil: 0, route: null, step: 1, announced: {}, offCount: 0, lastReroute: 0, follow: true,
   wake: null, clock: null, results: [], listening: false,
+  wish: 0, miss: '', watchdog: createWatchdog(), watchTimer: null, toldEmpty: false,
 };
 
 // ---------- Geometry ----------
@@ -136,25 +140,134 @@ function matchTracks(q) {
   if (byArtist.length) return { ids: byArtist.map((t) => t.id), label: byArtist[0].artist };
   const byTitle = state.tracks.filter((t) => t.title.toLowerCase().includes(s));
   if (byTitle.length) return { ids: byTitle.map((t) => t.id), label: byTitle[0].title };
-  const mood = Object.keys(MOODS).find((m) => s.includes(m.toLowerCase()) || MOODS[m].words.some((w) => s.includes(w)));
-  if (mood) { const r = localMix(q, mood); return { ids: r.ids, label: r.title }; }
-  return null;
+  const byWords = matching(state.tracks, q); // "Halo von Beyoncé"
+  return byWords.length ? { ids: byWords.map((t) => t.id), label: byWords[0].title } : null;
+}
+function moodMix(q, loose) {
+  const mood = moodOf(q, MOODS, loose);
+  if (!mood) return null;
+  const r = localMix(q, mood);
+  return r.ids.length ? { ids: r.ids, label: r.title } : null;
 }
 
-async function playQuery(q) {
-  q = q.replace(/\b(mir|bitte|etwas|was|musik|von|die|den|das|playlist)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+const ready = (id) => { const t = getTrack(id); return onDevice(t) || (!!t && navigator.onLine); };
+
+function start(ids, label) {
+  setMiss('');
+  player.playList(ids, 0);
+  toast(`▶ ${label}`);
+}
+
+async function playQuery(raw) {
+  const q = cleanWish(raw);
+  const my = ++D.wish;
   if (!q) { player.play(); return; }
-  let m = matchTracks(q);
+  if (wantsFree(q)) return playFree();
+  const genre = genreOf(q);
+  if (genre) return playFree(genre);
+  let m = matchTracks(q) || moodMix(q);
   if (!m) {
     const cat = await loadCatalog();
     const c = cat.filter((x) => `${x.title} ${x.artist} ${x.genre}`.toLowerCase().includes(q.toLowerCase()));
     if (c.length) { const ts = await ensureTracks(c); m = { ids: ts.map((t) => t.id), label: c[0].title }; }
+    if (my !== D.wish) return;
   }
-  if (!m) { speak(`Ich habe ${q} nicht gefunden.`); toast(`„${q}“ nicht gefunden`); return; }
-  const ids = m.ids.filter((id) => playable(getTrack(id)));
-  if (!ids.length) { speak('Das ist offline nicht verfügbar.'); return; }
-  player.playList(ids, 0);
-  toast(`▶ ${m.label}`);
+  if (m) {
+    const ids = m.ids.filter(ready);
+    if (!ids.length) { speak('Das ist offline nicht verfügbar.'); return; }
+    start(ids, m.label);
+    return;
+  }
+  if (!navigator.onLine) {
+    speak(`Kein Internet, und ${q} ist nicht heruntergeladen.`);
+    return;
+  }
+  toast(`Suche „${q}“ in der freien Musik …`, true);
+  const found = await Promise.allSettled([searchAudius(q), searchJamendo(q)]);
+  if (my !== D.wish || !D.open) return;
+  const hits = found.flatMap((r) => (r.status === 'fulfilled' ? matching(r.value, q) : []));
+  if (hits.length) {
+    start(hits.map((t) => t.id), `${hits[0].title} · ${hits[0].artist}`);
+    speak(`${hits[0].title} von ${hits[0].artist}.`);
+    return;
+  }
+  m = moodMix(q, true);
+  if (m) { start(m.ids.filter(ready), m.label); return; }
+  toast(`„${q}“ nicht gefunden`);
+  const why = found[0].status === 'rejected' ? 'Die freie Musik ist gerade nicht erreichbar.' : `Ich habe ${q} nicht gefunden.`;
+  speak(`${why} ${locked() ? 'Im Stand kannst du den Song in einer anderen App öffnen.' : 'Du kannst den Song in einer anderen App öffnen.'}`);
+  setMiss(q);
+}
+
+// Free music (Audius): what is trending, optionally in one genre.
+async function playFree(genre = '') {
+  const my = ++D.wish;
+  const label = genre ? GENRES.find((g) => g[0] === genre)?.[1] || genre : 'Freie Musik';
+  if (navigator.onLine) {
+    toast(`${label} wird geladen …`, true);
+    try {
+      let list = await trending(genre, 'week');
+      if (!list.length) list = await trending(genre, 'allTime');
+      if (my !== D.wish || !D.open) return;
+      if (list.length) { start(list.map((t) => t.id), label); return; }
+    } catch { /* below: what is on the device */ }
+    if (my !== D.wish || !D.open) return;
+  }
+  const own = genre ? state.tracks.filter((t) => onDevice(t) && genreOf(t.genre) === genre).map((t) => t.id) : [];
+  if (own.length) { start(own, `${label} · offline`); return; }
+  playOffline('Die freie Musik ist gerade nicht erreichbar.');
+}
+
+// No connection: keep the music going with songs that are on the device.
+function playOffline(why) {
+  const later = player.queue.slice(player.index + 1).filter((id) => onDevice(getTrack(id)));
+  const ids = later.length ? later : state.tracks.filter(onDevice).map((t) => [Math.random(), t.id]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+  if (!ids.length) {
+    if (!D.toldEmpty) speak(`${why} Auf dem Gerät sind keine Songs gespeichert.`);
+    D.toldEmpty = true;
+    toast('Kein Netz und keine heruntergeladenen Songs.');
+    return;
+  }
+  D.toldEmpty = false;
+  start(ids, 'Songs auf dem Gerät');
+  speak(`${why} Ich spiele Songs vom Gerät.`);
+}
+
+function watchConnection() {
+  if (player.mode !== 'library') return;
+  const el = player.el;
+  const t = player.track;
+  const verdict = D.watchdog({
+    id: t?.id, time: el.currentTime, wants: !!t && !el.paused && !el.ended, streaming: !onDevice(t),
+    failed: !!el.error, online: navigator.onLine, now: Date.now(),
+  });
+  if (verdict === 'skip') player.next();
+  else if (verdict === 'offline') playOffline('Die Verbindung ist weg.');
+}
+
+// The next song of the queue can't be loaded without internet: the player reports it and stops.
+function onPlayerError() {
+  if (!D.open || navigator.onLine || player.mode !== 'library') return;
+  const t = getTrack(player.queue[player.index]);
+  if (t && !onDevice(t)) playOffline('Kein Internet.');
+}
+
+// A song Melody doesn't have: offer the listener's other music apps, but never while driving.
+function setMiss(q) {
+  D.miss = q;
+  renderMiss();
+}
+function renderMiss() {
+  const box = $('#dv-miss');
+  if (!box) return;
+  const show = !!D.miss && !locked();
+  box.hidden = !show;
+  $('#dv-tiles').hidden = show;
+  if (!show) { box.innerHTML = ''; return; }
+  box.innerHTML = `<div class="dv-miss-head"><span>„${esc(D.miss)}“ gibt es nicht in Melody. Öffnen in:</span>
+      <button class="dv-miss-close" data-action="dv-miss-close" aria-label="Schließen">${icon('close')}</button></div>
+    <div class="dv-miss-apps">${Object.entries(MUSIC_APPS).map(([k, a]) => `<a class="dv-miss-app" data-app="${k}" href="${esc(a.url(D.miss))}" target="_blank" rel="noopener">${a.name}</a>`).join('')}</div>`;
+  hydrateIcons(box);
 }
 
 export function handleCommand(text) {
@@ -163,6 +276,10 @@ export function handleCommand(text) {
   toast(`🎙 „${text}“`);
   if ((m = t.match(/^(?:navigier\w*|fahr\w*|route|bring mich|navigation)\s+(?:nach|zu|zur|zum|bis)\s+(.+)$/))) return searchAndRoute(m[1]);
   if (/navigation (beenden|stoppen|abbrechen)|route (beenden|abbrechen)/.test(t)) { endRoute(); speak('Navigation beendet.'); return; }
+  // Before the short commands: "Spiel Don't Stop Me Now" must not stop the music.
+  const wish = playWish(text);
+  if (wish?.stop) return player.pause();
+  if (wish) return playQuery(wish.wish);
   if (/(nächst|überspring|skip)/.test(t) || t === 'weiter') return player.next();
   if (/(zurück|vorherig)/.test(t)) return player.prev();
   if (/(pause|stopp|stop|anhalten|ruhe)/.test(t)) return player.pause();
@@ -171,7 +288,6 @@ export function handleCommand(text) {
   if (/(gefällt mir|favorit|like)/.test(t)) { if (player.track) hooks.toggleFav(player.track); return; }
   if (/(wie lange|wann .*an|ankunft)/.test(t) && D.route) return speak(etaSpeech());
   if (/(welcher song|welches lied|was läuft|wie heißt (der|das) (song|lied))/.test(t)) return hooks.recognize?.();
-  if ((m = t.match(/^(?:spiel\w*|hör\w*|play|leg)\s*(?:auf\s*)?(.*)$/))) return playQuery(m[1]);
   speak('Das habe ich nicht verstanden.');
 }
 
@@ -421,6 +537,7 @@ function renderSearch() {
 
 function renderLock() {
   renderSearch();
+  renderMiss();
   const btn = $('#dv-passenger');
   if (btn) {
     btn.hidden = !D.moving;
@@ -457,6 +574,7 @@ function renderProgress() {
 
 function quickTiles() {
   const tiles = [
+    ['dv-free', '', 'Freie Musik', 'waves', '#14b8a6', '#2563eb'],
     ['dv-mix', 'Roadtrip', 'Roadtrip', 'explore', '#22c55e', '#0ea5e9'],
     ['dv-mix', 'Gute Laune', 'Gute Laune', 'sparkle', '#f59e0b', '#ef4444'],
     ['dv-favs', '', 'Lieblingssongs', 'heart', '#ec4899', '#8b5cf6'],
@@ -494,7 +612,8 @@ function shell() {
         <button class="dv-btn" data-action="next" aria-label="Weiter">${icon('next')}</button>
         <button class="dv-btn voice" id="dv-voice" data-action="dv-voice" aria-label="Sprachbefehl">${icon('mic')}</button>
       </div>
-      <div class="dv-tiles">${quickTiles()}</div>
+      <div class="dv-miss" id="dv-miss" hidden></div>
+      <div class="dv-tiles" id="dv-tiles">${quickTiles()}</div>
     </div>
   </div>`;
 }
@@ -518,6 +637,7 @@ export async function openDrive() {
   hydrateIcons(el);
   tickClock();
   D.clock = setInterval(tickClock, 15000);
+  D.watchTimer = setInterval(watchConnection, 1500);
   renderPlayer();
   renderLock();
   keepAwake();
@@ -536,13 +656,15 @@ export function closeDrive() {
   if (D.watch != null) navigator.geolocation.clearWatch(D.watch);
   D.watch = null;
   clearInterval(D.clock);
+  clearInterval(D.watchTimer);
+  D.wish++; // drop searches that are still running
   D.wake?.release?.().catch(() => {});
   D.wake = null;
   document.removeEventListener('visibilitychange', onVisible);
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   player.duck(false);
   D.map?.remove();
-  Object.assign(D, { map: null, marker: null, line: null, route: null, moving: false, pos: null, results: [] });
+  Object.assign(D, { map: null, marker: null, line: null, route: null, moving: false, pos: null, results: [], miss: '', toldEmpty: false });
   $('#drive').hidden = true;
   $('#drive').innerHTML = '';
 }
@@ -552,6 +674,7 @@ export const isDriveOpen = () => D.open;
 player.addEventListener('track', renderPlayer);
 player.addEventListener('state', renderPlayer);
 player.addEventListener('time', () => { if (D.open) renderProgress(); });
+player.addEventListener('error', onPlayerError);
 
 async function playIds(ids) {
   const ok = ids.filter((id) => playable(getTrack(id)));
@@ -585,6 +708,8 @@ export const driveActions = {
   },
   'dv-handoff': (el) => { if (D.route) openNavApp(D.route.dest, el.dataset.app); },
   'dv-end-route': () => { endRoute(); speak('Navigation beendet.'); },
+  'dv-free': () => playFree(),
+  'dv-miss-close': () => setMiss(''),
   'dv-mix': (el) => playIds(localMix('', el.dataset.mood).ids),
   'dv-favs': () => {
     const ids = state.tracks.filter((t) => t.favorite).map((t) => t.id);

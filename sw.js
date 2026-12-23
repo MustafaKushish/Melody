@@ -1,10 +1,10 @@
 // Offline support: the app shell is cached; everything else (radio API, streams) goes to the network.
-const CACHE = 'melody-v19';
+const CACHE = 'melody-v20';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css', 'css/design.css',
   'js/app.js', 'js/db.js', 'js/icons.js', 'js/player.js', 'js/tags.js',
   'js/core.js', 'js/api.js', 'js/account.js', 'js/lyrics.js', 'js/foryou.js', 'js/studio.js',
-  'js/catalog.js', 'js/share.js', 'js/demo-api.js', 'js/drive.js', 'js/party.js', 'js/fitness.js', 'js/trainer.js', 'js/recognize.js', 'js/fingerprint.js', 'js/bpm.js', 'js/podcasts.js',
+  'js/catalog.js', 'js/share.js', 'js/demo-api.js', 'js/drive.js', 'js/drive-music.js', 'js/party.js', 'js/fitness.js', 'js/trainer.js', 'js/recognize.js', 'js/fingerprint.js', 'js/bpm.js', 'js/podcasts.js',
   'js/search.js', 'js/recap.js', 'js/connect.js', 'js/kids.js', 'js/a11y.js', 'js/meta.js', 'js/audius.js', 'js/jamendo.js', 'js/fx.js',
   'catalog/fingerprints.json',
   'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css',
