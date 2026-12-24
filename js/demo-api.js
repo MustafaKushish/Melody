@@ -78,7 +78,8 @@ export async function demoApi(path, method, body = {}) {
     }
     case 'POST /auth/login': {
       const u = db.users.find((x) => x.email === String(body.email || '').trim().toLowerCase());
-      if (!u || u.pass !== (await hash(String(body.password || '')))) throw new ApiError(401, 'E-Mail oder Passwort ist falsch.');
+      if (!u) throw new ApiError(404, 'Auf diesem Gerät gibt es noch kein Konto mit dieser E-Mail. Erstelle hier einfach eins.');
+      if (u.pass !== (await hash(String(body.password || '')))) throw new ApiError(401, 'Das Passwort ist falsch.');
       db.session = u.id;
       return done({ account: account(u) });
     }

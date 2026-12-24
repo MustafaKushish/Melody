@@ -1,6 +1,6 @@
 // Podcasts (and audiobooks published as podcast feeds): search, subscribe, resume, download for offline.
 import { api, DEMO } from './api.js';
-import { db } from './db.js';
+import { db, changed } from './db.js';
 import { player } from './player.js';
 import { icon, hydrateIcons } from './icons.js';
 import { $, esc, toast, state, hooks, go, openSheet, closeSheet, hue, plural, skeleton } from './core.js';
@@ -95,12 +95,22 @@ export async function loadPod(feed, force = false) {
   P.loading.add(feed);
   try {
     const data = await fetchFeed(feed);
-    P.pods[feed] = { ...have, ...data, feed, episodes: data.episodes.slice(0, 100), fetchedAt: Date.now(), subscribed: !!have?.subscribed };
+    P.pods[feed] = { ...have, ...data, feed, episodes: data.episodes.slice(0, 100), fetchedAt: Date.now(), subscribed: !!(P.pods[feed] || have)?.subscribed };
     savePods();
   } finally {
     P.loading.delete(feed);
   }
   return P.pods[feed];
+}
+
+export const subscriptions = () => Object.values(P.pods).filter((p) => p.subscribed)
+  .map((p) => ({ feed: p.feed, title: p.title, author: p.author || '', image: p.image || '' }));
+export function setSubscriptions(list) {
+  const want = new Map(list.map((p) => [p.feed, p]));
+  for (const p of Object.values(P.pods)) p.subscribed = want.has(p.feed);
+  for (const [feed, p] of want) P.pods[feed] ||= { ...p, description: '', episodes: [], fetchedAt: 0, subscribed: true };
+  savePods();
+  refreshSubscriptions().catch(() => {});
 }
 
 export async function refreshSubscriptions() {
@@ -373,6 +383,7 @@ export const podcastActions = {
     if (!pod) return;
     pod.subscribed = !pod.subscribed;
     savePods();
+    changed();
     toast(pod.subscribed ? `„${pod.title}“ abonniert – neue Folgen erscheinen unter Podcasts` : 'Abo beendet');
     hooks.rerender();
   },

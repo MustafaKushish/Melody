@@ -38,6 +38,7 @@ Melody ist eine Musik-App für **iPhone, iPad, Android, Windows, macOS und Linux
 - **Mit Google Maps, Apple Karten oder Waze navigieren**: Unter der Suche wählst du die Navigations-App. Ziele öffnen sich dann direkt dort, die Musik von Melody läuft im Hintergrund weiter. Auch eine laufende Melody-Route lässt sich mit einem Tipp übergeben. (Eine Google-Karte direkt in Melody bräuchte einen kostenpflichtigen API-Schlüssel, und Google erlaubt darauf keine eigene Abbiege-Navigation.)
 - **Sprachansagen** („In 350 Metern links abbiegen auf Hauptstraße“). Die Musik wird dabei automatisch leiser.
 - **Sprachsteuerung**: „Nächster Song“, „Leiser“, „Spiel Sommerwind“, „Spiel Gute Laune“, „Navigiere nach Zeil 10“, „Wann kommen wir an?“, „Gefällt mir“.
+- **Radio per Sprache**: „Radio an“, „Spiel Radio SWR3“, „Rockradio“, „Nächster Sender“, „Radio aus“. Gespeicherte Sender haben Vorrang; auch die Lenkradtasten schalten zwischen ihnen um.
 - **Freie Musik unterwegs**: Die Kachel „Freie Musik“ startet die aktuellen Trends von Audius, werbefrei. „Spiel …“ sucht erst in deiner Bibliothek und im Katalog, dann bei Audius und (mit Client-ID) Jamendo. Auch Genres gehen: „Spiel Hip-Hop“, „Spiel Jazz“.
 - **Song nicht dabei?** Im Stand oder für den Beifahrer erscheinen Knöpfe, die den Song in Spotify, YouTube Music oder Apple Music suchen.
 - **Funkloch**: Bleibt ein gestreamter Song hängen, spielt Melody mit den Songs weiter, die auf dem Gerät gespeichert sind.
@@ -147,6 +148,11 @@ Melody ist eine Musik-App für **iPhone, iPad, Android, Windows, macOS und Linux
 ### 🎉 Party & 🌙 Entspannen
 - **Party-Modus**: Vollbild-Lichtshow im Takt der Musik, Übergänge von 6 s zwischen den Songs, Klang „Melody Party“, DJ-Pads. Beim Beenden kommt der eigene Sound zurück. Die Lichtshow pulsiert sanft, ohne Stroboskop, und bleibt bei „Bewegung reduzieren“ ruhig.
 - **Entspannen**: weicher Klang, ruhiger Mix, die Musik endet nach 30 Minuten.
+
+### 🔄 Abgleich & Sicherung
+- **Auf allen Geräten gleich** (Konto & Abo): Playlists, Lieblingssongs, Radiosender und Podcast-Abos. Auf jedem Gerät einmal einschalten. Änderungen erscheinen sofort, auch was offline geändert wurde, wird zusammengeführt. Braucht den Melody-Server.
+- Eigene Musikdateien werden nie hochgeladen. Fehlt eine Datei auf einem Gerät, bleibt ihr Platz in der Playlist gemerkt; nach dem Import ist sie wieder da.
+- **Sicherung** (Einstellungen): alles außer den Musikdateien in eine Datei speichern und auf einem anderen Gerät laden. Klappt auch ohne Server. Konto, Passwort und Eltern-PIN sind nicht enthalten.
 
 ### ⬇️ Herunterladen & offline hören
 - **Entdecken**: Songs aus dem Melody-Katalog streamen (mit Spulen) oder **herunterladen**, einzeln, als ganze Playlist oder alles auf einmal.
@@ -268,6 +274,11 @@ Wichtig für den Betrieb:
 ### Admin-Konto
 `MELODY_ADMIN_EMAIL` und `MELODY_ADMIN_PASSWORD` (mindestens 8 Zeichen) als geheime Umgebungsvariablen setzen und den Server neu starten. Das Konto ist ohne Abo unbegrenzt freigeschaltet, darf die Admin-Schnittstellen nutzen und wird bei jedem Start wieder angelegt, auch nach einem Datenverlust im kostenlosen Render-Plan. Passwort ändern: Variable ändern und neu starten. Das Passwort nie in den Code oder ins Repository schreiben. In der Version ohne Server (GitHub Pages, Windows-Programm) gibt es kein Admin-Konto.
 
+Unter **Verwaltung** (nur im Admin-Konto sichtbar) siehst du, was noch einzurichten ist, suchst Konten, schenkst Premium, erstellst Gutscheine und Passwort-Links und entscheidest über Schüler-Anfragen.
+
+### E-Mails einrichten
+Für „Passwort vergessen“ und die Bestätigung der E-Mail-Adresse: Konto auf [resend.com](https://resend.com) anlegen, eine eigene Domain bestätigen, dann `RESEND_API_KEY` und `MAIL_FROM` (z. B. `Melody <hallo@deine-domain.de>`) setzen. Ohne diese Angaben verweist die App auf den Betreiber, und du erstellst den Link unter „Verwaltung“ selbst.
+
 ### Stripe einrichten
 1. Konto auf [stripe.com](https://stripe.com) anlegen und den geheimen Schlüssel als `STRIPE_SECRET_KEY` hinterlegen.
 2. Webhook anlegen: `https://deine-domain/api/stripe/webhook` mit den Events `checkout.session.completed`, `checkout.session.async_payment_succeeded` (Gutscheine per SEPA), `invoice.paid`, `customer.subscription.created`, `customer.subscription.updated` und `customer.subscription.deleted`. Das Signing Secret wird zu `STRIPE_WEBHOOK_SECRET`.
@@ -339,6 +350,10 @@ js/search.js               Suche über alles, auch Liedtexte
 js/recap.js                Melody-Rückblick (Hörstatistik, Story, Bild zum Teilen)
 js/connect.js              Melody Connect: Geräte sehen, fernsteuern, Musik mitnehmen
 js/kids.js                 Kinder-Modus mit Eltern-PIN, Zeitlimit, Gehörschutz
+js/library-data.js         Format der Bibliothek und Zusammenführen zweier Stände
+js/library.js, js/sync.js  Bibliothek lesen/schreiben, Abgleich zwischen Geräten
+js/backup.js               Sicherungsdatei speichern und laden
+js/radio.js, js/admin.js   Radio-Verzeichnis und Sender; Verwaltung für den Admin
 js/a11y.js                 Barrierefreiheit, Ansagen, Ziehen zum Sortieren, Wischgesten
 js/audius.js               Freie Musik von Audius (Trends, Genres, Suche, Streaming)
 js/meta.js                 Infos & Cover (Foto, Online-Suche über MusicBrainz)
@@ -353,6 +368,8 @@ server/lyrics.js           Lyrics-Suche mit Cache
 server/recognize.js        Song-Erkennung (eigener Katalog + optional AudD)
 server/podcasts.js         Podcast-Suche und Feeds (mit SSRF-Schutz)
 server/connect.js          Melody Connect: Live-Verbindung zwischen den Geräten
+server/sync.js             Abgleich: ein Stand pro Konto, veraltete Schreibzugriffe werden abgelehnt
+server/mail.js, admin.js   E-Mail-Versand (Resend), Schnittstellen der Verwaltung
 server/test/               Automatische Tests
 ```
 
@@ -361,6 +378,8 @@ server/test/               Automatische Tests
 - Musikdateien bleiben **nur auf dem Gerät** und werden nie hochgeladen.
 - Passwörter werden mit scrypt gehasht. Sitzungen laufen über HttpOnly-Cookies mit SameSite=Lax, und die API nimmt nur JSON an (Schutz vor CSRF).
 - Begrenzung von Anmelde-, Registrierungs- und Gutschein-Versuchen.
+- Links für Passwort und E-Mail-Bestätigung gelten einmal und begrenzte Zeit; gespeichert ist nur ihr Hash. Ein neues Passwort beendet alle alten Sitzungen.
+- Podcast-Adressen werden beim Verbinden geprüft, sodass niemand den Server auf interne Adressen lenken kann (SSRF, DNS-Rebinding).
 - Kartendaten erreichen den Server nie, die Zahlung läuft über Stripe. Webhooks werden per Signatur geprüft.
 - Keine Werbung, keine Tracker. Das Ranking der Klangprofile zählt nur anonym.
 - Hörstatistik (Rückblick) und Kinder-Modus-Einstellungen bleiben auf dem Gerät. Melody Connect verbindet nur Geräte desselben Kontos; Befehle an fremde Geräte werden abgelehnt.

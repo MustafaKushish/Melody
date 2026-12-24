@@ -842,3 +842,33 @@ label.check input:checked {
 /* ---------- High contrast: every key gets an outline ---------- */
 :root.hc .btn, :root.hc .chip, :root.hc .icon-btn.play, :root.hc .np-controls .icon-btn, :root.hc .sheet-item, :root.hc .sound, :root.hc .voucher, :root.hc .pad { border: 1px solid var(--border); }
 :root.hc .chip.on, :root.hc .sound.on { outline: 2px solid var(--text); outline-offset: -1px; }
+
+/* ---------- Admin page and saved links ---------- */
+.ad-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 16px 0; }
+.ad-stats div { background: var(--surface); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column-reverse; }
+.ad-stats dt { color: var(--text-2); font-size: 13px; }
+.ad-stats dd { margin: 0; font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) { .ad-stats { grid-template-columns: repeat(2, 1fr); } }
+.ad-checks { list-style: none; margin: 8px 0; padding: 0; }
+.ad-checks li { display: flex; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.ad-checks li:first-child { border-top: 0; }
+.ad-checks .ico { width: 20px; height: 20px; flex: none; margin-top: 2px; color: var(--text-3); }
+.ad-checks .ok .ico { color: var(--ok); }
+.ad-checks .open .ico { color: var(--danger); }
+.ad-checks p { margin: 2px 0 0; }
+.ad-row { display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap; padding: 12px 0; border-top: 1px solid var(--line); }
+.ad-row:first-child { border-top: 0; padding-top: 0; }
+.ad-row > div:first-child { min-width: 0; flex: 1 1 180px; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.ad-count { display: flex; align-items: center; gap: 8px; }
+.ad-count .input { width: 84px; }
+.ad-fresh { margin-top: 16px; }
+.ad-fresh pre { background: var(--trough); border-radius: 12px; padding: 12px 14px; margin: 8px 0 12px; max-height: 240px; overflow: auto; font-size: 15px; }
+.ad-wishes { padding-left: 24px; margin: 0; }
+.ad-wishes li { padding: 5px 0; overflow-wrap: anywhere; }
+#sheet h4 { margin: 18px 0 8px; }
+.gate-note { background: var(--trough); border-radius: 12px; padding: 11px 14px; margin: 0 0 14px; font-size: 14px; line-height: 1.45; }
+.link-btn { background: none; border: 0; padding: 10px; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+[data-form="admin-search"] { margin-bottom: 14px; }
+#ad-link { margin-top: 12px; }
+.voucher-row { flex-wrap: wrap; }
+.voucher-row code { white-space: nowrap; }

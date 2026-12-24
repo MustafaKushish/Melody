@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 process.env.MELODY_DB = ':memory:';
 delete process.env.MELODY_ALLOW_PRIVATE_FETCH;
 const { server } = await import('../index.js');
-const { privateIp } = await import('../podcasts.js');
+const { privateIp, resolver } = await import('../podcasts.js');
 let base, cookie;
 before(() => new Promise((r) => server.listen(0, async () => {
   base = `http://127.0.0.1:${server.address().port}`;
@@ -35,4 +35,15 @@ test('IP-Prüfung erkennt private Bereiche', () => {
 
 test('Podcast-Funktionen nur mit Konto', async () => {
   assert.equal((await fetch(base + '/api/podcasts/search?q=test')).status, 401);
+});
+
+test('DNS-Rebinding: erst öffentliche, dann interne Adresse wird beim Verbinden abgewiesen', async () => {
+  const original = resolver.lookup;
+  let calls = 0;
+  resolver.lookup = async () => [{ address: calls++ ? '127.0.0.1' : '93.184.216.34', family: 4 }];
+  try {
+    const r = await fetch(base + '/api/podcasts/feed?url=' + encodeURIComponent('http://rebind.example:8080/feed'), { headers: { cookie } });
+    assert.equal(r.status, 400); // an attempted connection would have ended in 502
+    assert.equal(calls, 2);
+  } finally { resolver.lookup = original; }
 });

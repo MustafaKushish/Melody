@@ -51,3 +51,45 @@ test('Neustart: Konto kommt nach Datenverlust zurück, fremdes Passwort und alte
   assert.equal((await login('fremdes-passwort')).status, 401);
   assert.equal((await login()).status, 200);
 });
+
+test('Admin-Seite: Übersicht, Konten, Gutscheine und Passwort-Link', async () => {
+  const { cookie } = await login();
+  const u = await call('/auth/register', { name: '100% <b>Tom</b>', email: 'tom_1@example.com', password: 'geheim123', acceptTerms: true });
+  const o = (await call('/admin/overview', null, cookie)).data;
+  assert.ok(o.users >= 2);
+  assert.equal(o.checks.find((c) => c.id === 'legal').ok, false, 'Vorlagen werden als Vorlagen erkannt');
+  assert.equal(o.checks.find((c) => c.id === 'stripe').ok, false);
+
+  const find = async (q) => (await call('/admin/users?q=' + encodeURIComponent(q), null, cookie)).data.users.map((x) => x.email);
+  assert.deepEqual(await find('100%'), ['tom_1@example.com']);
+  assert.deepEqual(await find('%_%_%'), []);
+  const id = u.data.account.id;
+  assert.equal((await call('/admin/users/premium', { userId: id, months: 3 }, cookie)).status, 200);
+  assert.equal((await call('/me', null, u.cookie)).data.account.status, 'premium');
+  for (const months of [0, 1.5, 99, 'x']) assert.equal((await call('/admin/users/premium', { userId: id, months }, cookie)).status, 400);
+
+  const { url } = (await call('/admin/users/reset-link', { userId: id }, cookie)).data;
+  const r = await call('/auth/reset', { token: url.split('/').pop(), password: 'neues-passwort' });
+  assert.equal(r.status, 200);
+  assert.equal(r.data.account.emailVerified, false, 'Link vom Admin beweist die Adresse nicht');
+  const me = (await call('/me', null, cookie)).data.account.id;
+  assert.equal((await call('/admin/users/reset-link', { userId: me }, cookie)).status, 409);
+
+  const { codes } = (await call('/admin/vouchers', { months: 6, count: 2 }, cookie)).data;
+  assert.equal(new Set(codes).size, 2);
+  assert.equal((await call('/vouchers/redeem', { code: codes[0] }, r.cookie)).data.months, 6);
+  assert.ok((await call('/admin/vouchers', null, cookie)).data.vouchers.find((v) => v.code === codes[0]).redeemedAt);
+  assert.equal((await call('/admin/vouchers', { months: 1, count: 51 }, cookie)).status, 400);
+});
+
+test('Ohne Admin-Rechte ist jede Admin-Schnittstelle zu', async () => {
+  const u = await call('/auth/register', { name: 'Y', email: 'y@example.com', password: 'geheim123', acceptTerms: true });
+  for (const c of [u.cookie, '']) {
+    for (const p of ['overview', 'users', 'vouchers', 'students', 'wishes']) assert.equal((await call('/admin/' + p, null, c)).status, 401, p);
+    for (const p of ['users/premium', 'users/reset-link', 'vouchers', 'students/decide']) assert.equal((await call('/admin/' + p, { userId: 1, months: 1, count: 1 }, c)).status, 401, p);
+  }
+});
+
+test('Ohne E-Mail-Versand sagt „Passwort vergessen“ ehrlich Bescheid', async () => {
+  assert.equal((await call('/auth/forgot', { email: 'x@example.com' })).status, 503);
+});

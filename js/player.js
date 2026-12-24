@@ -98,6 +98,7 @@ class Player extends EventTarget {
     this.shuffle = false;
     this.repeat = 'off'; // 'off' | 'all' | 'one'
     this.track = null;
+    this.stations = [];
     this.station = null;
     this.loadToken = 0;
     this.fading = false;
@@ -750,7 +751,7 @@ class Player extends EventTarget {
   }
 
   next(auto = false) {
-    if (this.mode === 'radio') return;
+    if (this.mode === 'radio') return this.zap(1);
     if (this.mode === 'podcast') return this.seek(this.radioEl.currentTime + 30);
     if (this.index + 1 < this.queue.length) return this.load(this.index + 1);
     if (this.repeat === 'all' && this.queue.length) return this.load(0);
@@ -762,7 +763,7 @@ class Player extends EventTarget {
   }
 
   prev() {
-    if (this.mode === 'radio') return;
+    if (this.mode === 'radio') return this.zap(-1);
     if (this.mode === 'podcast') return this.seek(this.radioEl.currentTime - 15);
     if (this.el.currentTime > 3 || this.index <= 0) {
       this.el.currentTime = 0;
@@ -1000,7 +1001,9 @@ class Player extends EventTarget {
   }
 
   // ---------- Radio ----------
-  playRadio(station) {
+  // `list`: the stations the next/previous keys (also on the steering wheel) switch through.
+  playRadio(station, list = []) {
+    this.stations = list.length ? list : [station];
     this.loadToken++;
     this.cancelFade();
     this.el.pause();
@@ -1012,6 +1015,13 @@ class Player extends EventTarget {
     this.updateMetadata();
     this.emit('track', null);
     this.play();
+  }
+
+  zap(dir) {
+    const l = this.stations;
+    if (l.length < 2) return;
+    const i = l.findIndex((s) => s.id === this.station?.id);
+    this.playRadio(l[(i + dir + l.length) % l.length], l);
   }
 
   stopRadio() {

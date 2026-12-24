@@ -24,6 +24,32 @@ export function playWish(text) {
   return { wish: rest };
 }
 
+// "Spiel Radio SWR3", "Radio an", "Jazzradio", "nächster Sender". Answers what is wanted, or null if it isn't about radio.
+export function radioWish(text, tags = []) {
+  const t = String(text || '').trim().replace(/[.!?]+$/, '');
+  if (/^radio (?:aus|ausschalten|stopp?|beenden)$|^(?:mach|schalte?)\s+(?:bitte\s+)?(?:das\s+)?radio aus$/i.test(t)) return { stop: true };
+  const z = t.match(/^(?:spiel\w*\s+)?(?:(?:den|einen)\s+)?(nächste[rn]?|andere[rn]?|vorherige[rn]?|letzte[rn]?)\s+(?:radio)?sender$/i);
+  if (z) return { zap: /^(?:vor|letz)/i.test(z[1]) ? -1 : 1 };
+  const m = t.match(/^(?:(?:spiel\w*|hör\w*|play|starte|öffne|mach|schalte?)\s+)?(?:(?:mir|uns|bitte|mal|jetzt|das|den|die|einen|ein|etwas)\s+)*(.*)$/i);
+  const rest = m[1].trim();
+  if (/^radio(?:\s+(?:an|ein|einschalten|starten|bitte|hören))?$/i.test(rest)) return { any: true };
+  const x = rest.match(/^(?:radiosender|sender|radio)\s+(?:mit\s+)?(.+?)(?:\s+(?:an|ein|bitte))?$/i) || rest.match(/^(.+?)[\s-]*(?:radiosender|radio|sender)$/i);
+  if (!x) return null;
+  const name = x[1].trim();
+  const tag = tags.find((g) => compact(g) === compact(name.replace(/[\s-]*musik$/i, '')));
+  return tag ? { tag } : { name, title: rest };
+}
+export const compact = (s) => norm(s).replace(/ /g, '');
+// The station that was meant: the exact name first, then names starting with it. Speech recognition writes "SWR 3".
+export function pickStation(list, name) {
+  const want = compact(name);
+  if (!want) return null;
+  const names = list.map((s) => compact(s.name).replace(/^radio/, ''));
+  const w = want.replace(/^radio/, '') || want;
+  const at = [names.findIndex((n) => n === w), names.findIndex((n) => n.startsWith(w)), names.findIndex((n) => n.includes(w))].find((i) => i >= 0);
+  return at === undefined ? null : list[at];
+}
+
 // Spoken genre -> genre name at Audius.
 const GENRE_WORDS = {
   'Hip-Hop/Rap': ['hip hop', 'hiphop', 'rap'], Pop: ['pop', 'popmusik'], 'R&B/Soul': ['r b', 'rnb', 'r n b', 'r and b', 'soul'],

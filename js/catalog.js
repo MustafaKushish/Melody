@@ -9,8 +9,9 @@ let catalog = null;
 
 export const catalogId = (id) => 'cat:' + id;
 export const isCatalog = (t) => t?.source === 'catalog';
-// Songs that come over the internet: the Melody catalog and Audius.
-export const isStream = (t) => t?.source === 'catalog' || t?.source === 'audius';
+// Songs that come over the internet: the Melody catalog, Audius and Jamendo.
+export const isStream = (t) => ['catalog', 'audius', 'jamendo'].includes(t?.source);
+export const canDownload = (t) => isStream(t) && t.source !== 'jamendo';
 export const isOffline = (t) => !isStream(t) || !!t.downloaded;
 
 // A streamed song that was only played becomes part of the library (liked, added to a playlist, downloaded).
@@ -117,7 +118,7 @@ async function downloadOne(t, onProgress) {
 }
 
 export async function download(tracks) {
-  const todo = tracks.filter((t) => isStream(t) && !t.downloaded && !active.has(t.id));
+  const todo = tracks.filter((t) => canDownload(t) && !t.downloaded && !active.has(t.id));
   if (!todo.length) {
     toast(tracks.length > 1 ? 'Schon alles offline verfügbar' : 'Schon heruntergeladen');
     return;

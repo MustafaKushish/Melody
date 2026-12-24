@@ -63,6 +63,22 @@ db.exec(`
     at      INTEGER NOT NULL
   );
 
+  -- One-time links: password reset and address confirmation (only a hash is stored)
+  CREATE TABLE IF NOT EXISTS user_tokens (
+    token_hash TEXT PRIMARY KEY,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind       TEXT NOT NULL,
+    expires    INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS user_sync (
+    user_id    INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    lineage    TEXT NOT NULL,
+    rev        INTEGER NOT NULL,
+    json       TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+
   CREATE TABLE IF NOT EXISTS lyrics_cache (
     key        TEXT PRIMARY KEY,
     json       TEXT NOT NULL,
@@ -78,6 +94,7 @@ for (const [col, def] of [
   ['student_school', 'TEXT'],
   ['student_valid_until', 'INTEGER NOT NULL DEFAULT 0'],
   ['student_requested_at', 'INTEGER'],
+  ['email_verified', 'INTEGER NOT NULL DEFAULT 0'],
 ]) {
   if (!userCols.has(col)) db.exec(`ALTER TABLE users ADD COLUMN ${col} ${def}`);
 }

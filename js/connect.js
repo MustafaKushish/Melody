@@ -83,6 +83,7 @@ export function startConnect() {
     if (C.remote) renderRemote();
     else if (!$('#sheet').hidden && $('#sheet .cn-list')) renderList();
   });
+  es.addEventListener('library', (e) => hooks.libraryRemote?.(JSON.parse(e.data)));
   es.addEventListener('command', (e) => runCommand(JSON.parse(e.data)));
   es.addEventListener('error', () => {
     // 401 (logged out) closes the stream for good; network errors reconnect automatically.
