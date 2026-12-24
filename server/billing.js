@@ -27,7 +27,7 @@ function newVoucherCode() {
   return `MELO-${pick()}-${pick()}`;
 }
 
-function createVoucher(months, buyerId, stripeSession = null) {
+export function createVoucher(months, buyerId, stripeSession = null) {
   for (let i = 0; i < 5; i++) {
     const code = newVoucherCode();
     try {

@@ -836,7 +836,6 @@ a { color: var(--accent-ink); }
 .dv-miss-apps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
 .dv-miss-app { min-height: 60px; padding: 6px; border-radius: 16px; background: #f5f7fa; color: #05070b; font-weight: 800; font-size: 15px; text-align: center; text-decoration: none; display: flex; align-items: center; justify-content: center; }
 .dv-tile { grid-column: span 2; min-height: 70px; border: 0; border-radius: 18px; color: #fff; font-weight: 800; font-size: 15px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: linear-gradient(135deg, var(--c1), var(--c2)); }
-.dv-tile:nth-child(n + 4) { grid-column: span 3; }
 .dv-tile .ico { width: 26px; height: 26px; }
 .drive.moving .dv-tiles { opacity: .9; }
 @media (max-width: 480px) { .dv-tiles { gap: 8px; } .dv-tile { min-height: 58px; font-size: 13px; } .dv-btn { min-height: 66px; } .dv-exit span { display: none; } }

@@ -25,6 +25,11 @@ function broadcast(userId) {
   for (const d of hub.values()) send(d, 'devices', { devices });
 }
 
+// Tells every connected device of the account that something changed (e.g. the synced library).
+export function notify(userId, event, data) {
+  for (const d of hubs.get(userId)?.values() || []) send(d, event, data);
+}
+
 export function openStream(user, query, req, res) {
   const id = deviceId(query.get('device'));
   if (!id) throw new HttpError(400, 'Geräte-ID fehlt.');

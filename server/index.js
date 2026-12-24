@@ -6,14 +6,17 @@ import { db, now } from './db.js';
 import {
   HttpError, register, login, createSession, sessionCookie, userFromRequest, destroySession,
   publicAccount, deleteAccount, verifyPassword, rateLimit, getUser, applyStudent, decideStudent, pendingStudents,
-  isAdmin, ensureAdmin,
+  isAdmin, ensureAdmin, sendVerification, forgotPassword, verifyEmail, resetPassword,
 } from './auth.js';
 import { pricing, checkout, portal, demoCancel, redeemVoucher, myVouchers, voucherForSession, webhook } from './billing.js';
 import { recommend, aiEnabled, MELODY_PRESETS } from './ai.js';
 import { findLyrics } from './lyrics.js';
 import { recognize, recognitionEnabled, addWish, topWishes } from './recognize.js';
 import { searchPodcasts, proxyFeed, proxyMedia } from './podcasts.js';
-import { openStream, updateState, command, dropSession, dropUser } from './connect.js';
+import { openStream, updateState, command, dropSession, dropUser, notify } from './connect.js';
+import { readSync, writeSync, deleteSync } from './sync.js';
+import { mailEnabled } from './mail.js';
+import { overview, listUsers, grant, resetLink, newVouchers, listVouchers } from './admin.js';
 import { PORT, PUBLIC_URL, DEMO_PAYMENTS, TRUST_PROXY, CLIENT_IP_HEADER, STUDENT_AUTO_APPROVE, ADMIN_TOKEN } from './config.js';
 import crypto from 'node:crypto';
 
@@ -38,13 +41,14 @@ const withAccess = (req) => {
 };
 
 route('GET', '/api/health', () => ({ ok: true }));
-route('GET', '/api/pricing', () => ({ ...pricing(), ai: aiEnabled(), recognition: recognitionEnabled() }));
+route('GET', '/api/pricing', () => ({ ...pricing(), ai: aiEnabled(), recognition: recognitionEnabled(), mail: mailEnabled() }));
 
 route('GET', '/api/me', ({ req }) => ({ account: publicAccount(authed(req)) }));
 
 route('POST', '/api/auth/register', ({ req, body, res, ip }) => {
   rateLimit(`reg:${ip}`, 10, 3600000);
   const id = register(body);
+  sendVerification(getUser(id));
   res.setHeader('Set-Cookie', sessionCookie(createSession(id), SECURE));
   return { account: publicAccount(getUser(id)) };
 });
@@ -56,6 +60,34 @@ route('POST', '/api/auth/login', ({ body, res, ip }) => {
   const id = login(body);
   res.setHeader('Set-Cookie', sessionCookie(createSession(id), SECURE));
   return { account: publicAccount(getUser(id)) };
+});
+
+route('POST', '/api/auth/forgot', ({ body, ip }) => {
+  if (!mailEnabled()) throw new HttpError(503, 'Der E-Mail-Versand ist noch nicht eingerichtet. Bitte schreib dem Betreiber (siehe Impressum), dann bekommst du einen Link für ein neues Passwort.');
+  rateLimit(`forgot:${ip}`, 5, 3600000);
+  rateLimit(`forgot-mail:${String(body.email || '').trim().toLowerCase().slice(0, 254)}`, 3, 3600000);
+  forgotPassword(body.email);
+  return { ok: true };
+});
+
+route('POST', '/api/auth/reset', ({ body, res, ip }) => {
+  rateLimit(`reset:${ip}`, 20, 3600000);
+  const id = resetPassword(body.token, body.password);
+  dropUser(id);
+  res.setHeader('Set-Cookie', sessionCookie(createSession(id), SECURE));
+  return { account: publicAccount(getUser(id)) };
+});
+
+route('POST', '/api/auth/verify', ({ body, ip }) => {
+  rateLimit(`verify:${ip}`, 30, 3600000);
+  verifyEmail(body.token);
+  return { ok: true };
+});
+route('POST', '/api/auth/verify/send', async ({ req }) => {
+  const u = authed(req);
+  rateLimit(`verify-send:${u.id}`, 3, 3600000);
+  if (!u.email_verified && !(await sendVerification(u))) throw new HttpError(503, 'Die E-Mail konnte gerade nicht gesendet werden.');
+  return { ok: true };
 });
 
 route('POST', '/api/auth/logout', ({ req, res }) => {
@@ -87,10 +119,11 @@ route('POST', '/api/student/apply', ({ req, body }) => {
 
 const admin = (req) => {
   const u = userFromRequest(req);
-  if (u && isAdmin(u)) return;
+  if (u && isAdmin(u)) return u;
   const token = String(req.headers.authorization || '').replace(/^Bearer /, '');
   const ok = ADMIN_TOKEN && token.length === ADMIN_TOKEN.length && crypto.timingSafeEqual(Buffer.from(token), Buffer.from(ADMIN_TOKEN));
   if (!ok) throw new HttpError(401, 'Nicht berechtigt.');
+  return null;
 };
 route('GET', '/api/admin/students', ({ req }) => { admin(req); return { pending: pendingStudents() }; });
 route('POST', '/api/admin/students/decide', ({ req, body }) => {
@@ -98,6 +131,13 @@ route('POST', '/api/admin/students/decide', ({ req, body }) => {
   decideStudent(Number(body.userId), !!body.approve);
   return { ok: true };
 });
+
+route('GET', '/api/admin/overview', ({ req }) => { admin(req); return overview(); });
+route('GET', '/api/admin/users', ({ req, query }) => { admin(req); return { users: listUsers(query.get('q')) }; });
+route('POST', '/api/admin/users/premium', ({ req, body }) => { admin(req); return grant(body); });
+route('POST', '/api/admin/users/reset-link', ({ req, body }) => { admin(req); return resetLink(body); });
+route('GET', '/api/admin/vouchers', ({ req }) => { admin(req); return { vouchers: listVouchers() }; });
+route('POST', '/api/admin/vouchers', ({ req, body }) => newVouchers(admin(req), body));
 
 route('POST', '/api/billing/checkout', ({ req, body }) => checkout(authed(req), body));
 route('POST', '/api/billing/portal', ({ req }) => portal(authed(req)));
@@ -142,6 +182,21 @@ route('GET', '/api/podcasts/media', async ({ req, res, query }) => {
   rateLimit(`podmedia:${u.id}`, 200, 3600000);
   await proxyMedia(query.get('url'), res, req.headers.range);
   return STREAMED;
+});
+
+// Playlists, favourites & co. on all devices
+route('GET', '/api/sync', ({ req }) => readSync(withAccess(req)));
+route('POST', '/api/sync', ({ req, body }) => {
+  const u = withAccess(req);
+  rateLimit(`sync:${u.id}`, 600, 3600000);
+  const r = writeSync(u, body);
+  notify(u.id, 'library', { rev: r.rev, lineage: r.lineage });
+  return r;
+});
+route('POST', '/api/sync/delete', ({ req }) => {
+  const u = authed(req);
+  notify(u.id, 'library', deleteSync(u));
+  return { ok: true };
 });
 
 // Melody Connect

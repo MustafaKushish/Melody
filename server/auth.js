@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { db, now } from './db.js';
-import { TRIAL_DAYS, SESSION_DAYS, PLANS, ADMIN_EMAIL, ADMIN_PASSWORD } from './config.js';
+import { TRIAL_DAYS, SESSION_DAYS, PLANS, ADMIN_EMAIL, ADMIN_PASSWORD, PUBLIC_URL } from './config.js';
+import { mailEnabled, sendMail } from './mail.js';
 
 const DAY = 86400000;
 const COOKIE = 'melody_session';
@@ -86,6 +87,64 @@ export function login({ email, password }) {
   return u.id;
 }
 
+// ---------- One-time links (forgotten password, address confirmation) ----------
+// The token sits behind the "#", so it never shows up in server logs or referrers.
+export function createLink(userId, kind, hours) {
+  const token = crypto.randomBytes(32).toString('base64url');
+  db.prepare('DELETE FROM user_tokens WHERE expires < ? OR (user_id = ? AND kind = ?)').run(now(), userId, kind);
+  db.prepare('INSERT INTO user_tokens (token_hash, user_id, kind, expires) VALUES (?, ?, ?, ?)').run(sha(token), userId, kind, now() + hours * 3600000);
+  return `${PUBLIC_URL}/#/${kind === 'verify' ? 'verify' : 'reset'}/${token}`;
+}
+
+function findToken(token, kinds) {
+  const t = db.prepare('SELECT * FROM user_tokens WHERE token_hash = ? AND expires > ?').get(sha(String(token || '')), now());
+  if (!t || !kinds.includes(t.kind)) throw new HttpError(400, 'Dieser Link ist abgelaufen oder wurde schon benutzt. Bitte fordere einen neuen an.');
+  return t;
+}
+
+export function sendVerification(u) {
+  if (!mailEnabled() || isAdmin(u) || u.email_verified) return Promise.resolve(false);
+  return sendMail(u.email, 'Bitte bestätige deine E-Mail-Adresse', `Hallo ${u.name},
+
+willkommen bei Melody! Bitte bestätige mit diesem Link deine E-Mail-Adresse:
+
+${createLink(u.id, 'verify', 72)}
+
+Der Link gilt 3 Tage. Hast du kein Konto bei Melody erstellt, kannst du diese E-Mail ignorieren.
+`);
+}
+
+// Never tells whether the address is known: the answer is the same, and the e-mail is sent in the background.
+export function forgotPassword(email) {
+  const u = db.prepare('SELECT * FROM users WHERE email = ?').get(String(email || '').trim().toLowerCase());
+  if (!u || isAdmin(u)) return;
+  sendMail(u.email, 'Neues Passwort für Melody', `Hallo ${u.name},
+
+mit diesem Link legst du ein neues Passwort fest:
+
+${createLink(u.id, 'reset', 1)}
+
+Der Link gilt eine Stunde. Hast du das nicht angefordert, kannst du diese E-Mail ignorieren. Dein Passwort bleibt dann unverändert.
+`);
+}
+
+export function verifyEmail(token) {
+  const t = findToken(token, ['verify']);
+  db.prepare('UPDATE users SET email_verified = 1 WHERE id = ?').run(t.user_id);
+  db.prepare("DELETE FROM user_tokens WHERE user_id = ? AND kind = 'verify'").run(t.user_id);
+}
+
+export function resetPassword(token, password) {
+  const t = findToken(token, ['reset', 'reset-admin']);
+  password = String(password || '');
+  if (password.length < 8) throw new HttpError(400, 'Das Passwort muss mindestens 8 Zeichen lang sein.');
+  // A link that arrived by e-mail also proves the address; one handed out by the admin does not.
+  db.prepare('UPDATE users SET pass_hash = ?, email_verified = MAX(email_verified, ?) WHERE id = ?').run(hashPassword(password), t.kind === 'reset' ? 1 : 0, t.user_id);
+  db.prepare('DELETE FROM sessions WHERE user_id = ?').run(t.user_id);
+  db.prepare("DELETE FROM user_tokens WHERE user_id = ? AND kind != 'verify'").run(t.user_id);
+  return t.user_id;
+}
+
 export function getUser(id) {
   return db.prepare('SELECT * FROM users WHERE id = ?').get(id);
 }
@@ -123,6 +182,7 @@ export function publicAccount(u) {
     email: u.email,
     createdAt: u.created_at,
     admin,
+    emailVerified: admin || !!u.email_verified,
     access: premium || trial,
     status: premium ? 'premium' : trial ? 'trial' : 'expired',
     trialEnds: u.trial_ends,

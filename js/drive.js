@@ -7,7 +7,8 @@ import { loadCatalog, ensureTracks, playable } from './catalog.js';
 import { MOODS, localMix } from './foryou.js';
 import { GENRES, trending, search as searchAudius } from './audius.js';
 import { search as searchJamendo } from './jamendo.js';
-import { cleanWish, playWish, genreOf, wantsFree, moodOf, matching, onDevice, MUSIC_APPS, createWatchdog } from './drive-music.js';
+import { RADIO_TAGS, findStations, radioFavs } from './radio.js';
+import { cleanWish, playWish, genreOf, wantsFree, moodOf, matching, onDevice, MUSIC_APPS, createWatchdog, radioWish, pickStation, compact } from './drive-music.js';
 
 const DEFAULT_GEO = {
   // Free OpenStreetMap services – for many users switch to a paid provider (MapTiler, Stadia, own OSRM).
@@ -199,6 +200,36 @@ async function playQuery(raw) {
   setMiss(q);
 }
 
+function startStation(s, list) {
+  setMiss('');
+  player.playRadio(s, list);
+  toast(`Radio: ${s.name}`);
+}
+
+// Live radio by voice. A song of your own ("Radio Ga Ga") and unknown names go on as a music wish.
+async function playRadio({ any, tag, name, title }) {
+  const my = ++D.wish;
+  if (title && state.tracks.some((t) => compact(t.title) === compact(title))) return playQuery(title);
+  const favs = radioFavs();
+  if (any && favs.length) { startStation(favs[0], favs); return; }
+  const own = name && pickStation(favs, name);
+  if (own) { startStation(own, favs); return; }
+  if (!navigator.onLine) { speak('Radio braucht Internet.'); return; }
+  toast('Sender wird gesucht …', true);
+  try {
+    let list = await findStations({ query: name || '', tag: tag || '', country: 'DE', limit: 30 });
+    if (!list.length && name && compact(name) !== name.toLowerCase()) list = await findStations({ query: compact(name), country: 'DE', limit: 30 });
+    if (!list.length) list = await findStations({ query: name || '', tag: tag || '', country: '', limit: 30 });
+    if (my !== D.wish || !D.open) return;
+    const s = name ? pickStation(list, name) : list[0];
+    if (s) { startStation(s, list); speak(`Radio ${s.name.replace(/^radio\s+/i, '')}.`); return; }
+  } catch {
+    if (my === D.wish && D.open) speak('Das Radio ist gerade nicht erreichbar.');
+    return;
+  }
+  playQuery(title || name || '');
+}
+
 // Free music (Audius): what is trending, optionally in one genre.
 async function playFree(genre = '') {
   const my = ++D.wish;
@@ -277,7 +308,13 @@ export function handleCommand(text) {
   if ((m = t.match(/^(?:navigier\w*|fahr\w*|route|bring mich|navigation)\s+(?:nach|zu|zur|zum|bis)\s+(.+)$/))) return searchAndRoute(m[1]);
   if (/navigation (beenden|stoppen|abbrechen)|route (beenden|abbrechen)/.test(t)) { endRoute(); speak('Navigation beendet.'); return; }
   // Before the short commands: "Spiel Don't Stop Me Now" must not stop the music.
+  const radio = radioWish(text, RADIO_TAGS);
+  if (radio?.stop) return player.pause();
+  if (radio?.zap) return player.mode === 'radio' && player.stations.length > 1 ? player.zap(radio.zap) : playRadio({ any: true });
+  if (radio) return playRadio(radio);
   const wish = playWish(text);
+  const fav = wish?.wish && radioFavs().find((s) => compact(s.name) === compact(wish.wish)); // "Spiel SWR3"
+  if (fav) return startStation(fav, radioFavs());
   if (wish?.stop) return player.pause();
   if (wish) return playQuery(wish.wish);
   if (/(nächst|überspring|skip)/.test(t) || t === 'weiter') return player.next();
@@ -577,6 +614,7 @@ function quickTiles() {
     ['dv-free', '', 'Freie Musik', 'waves', '#14b8a6', '#2563eb'],
     ['dv-mix', 'Roadtrip', 'Roadtrip', 'explore', '#22c55e', '#0ea5e9'],
     ['dv-mix', 'Gute Laune', 'Gute Laune', 'sparkle', '#f59e0b', '#ef4444'],
+    ['dv-radio', '', 'Radio', 'radio', '#f97316', '#db2777'],
     ['dv-favs', '', 'Lieblingssongs', 'heart', '#ec4899', '#8b5cf6'],
     ['dv-catalog', '', 'Katalog', 'cloud', '#6366f1', '#06b6d4'],
   ];
@@ -709,6 +747,7 @@ export const driveActions = {
   'dv-handoff': (el) => { if (D.route) openNavApp(D.route.dest, el.dataset.app); },
   'dv-end-route': () => { endRoute(); speak('Navigation beendet.'); },
   'dv-free': () => playFree(),
+  'dv-radio': () => playRadio({ any: true }),
   'dv-miss-close': () => setMiss(''),
   'dv-mix': (el) => playIds(localMix('', el.dataset.mood).ids),
   'dv-favs': () => {

@@ -92,6 +92,11 @@ export const SESSION_DAYS = 60;
 export const AUDD_API_TOKEN = process.env.AUDD_API_TOKEN || '';
 export const AUDD_URL = process.env.AUDD_URL || 'https://api.audd.io/';
 
+// E-Mails (Passwort vergessen, Adresse bestätigen) über https://resend.com – ohne Schlüssel gibt es keinen Versand.
+export const RESEND_API_KEY = process.env.RESEND_API_KEY || '';
+export const MAIL_FROM = process.env.MAIL_FROM || '';
+export const MAIL_URL = process.env.MAIL_URL || 'https://api.resend.com/emails';
+
 // Set to 1 when running behind exactly one reverse proxy (e.g. nginx) that appends to X-Forwarded-For.
 export const TRUST_PROXY = process.env.TRUST_PROXY === '1';
 // With several proxies in front: the header in which the outermost one reports the visitor's address

@@ -2,10 +2,10 @@ import { db, uid } from './db.js';
 import { readTags, readDuration } from './tags.js';
 import { player, shuffled, isIOS } from './player.js';
 import { icon, hydrateIcons, setIcon } from './icons.js';
-import { ensureAccess, renderAccountChip, viewPremium, viewAccount, afterAccountRender, accountActions, accountForms } from './account.js';
+import { ensureAccess, openAccountLink, renderAccountChip, viewPremium, viewAccount, afterAccountRender, accountActions, accountForms } from './account.js';
 import { lyricsActions, lyricsForms, onLyricsInput, onTrackChange, updateSingState, onNowPlayingOpen, closeSing, isSingOpen, attachLrcFiles, editLyricsSheet, openSing } from './lyrics.js';
 import { viewForYou, forYouActions, forYouForms, MOODS } from './foryou.js';
-import { viewDiscover, catalogActions, loadCatalog, statusBadge, isCatalog, isStream, keepTrack, playable, download, removeDownload, downloadedBytes, mb, catalogCards, refreshSleeves } from './catalog.js';
+import { viewDiscover, catalogActions, loadCatalog, statusBadge, isCatalog, isStream, canDownload, keepTrack, playable, download, removeDownload, downloadedBytes, mb, catalogCards, refreshSleeves } from './catalog.js';
 import { viewShared, shareActions } from './share.js';
 import { driveActions, driveForms, closeDrive, isDriveOpen } from './drive.js';
 import { partyActions, closeParty, isPartyOpen } from './party.js';
@@ -17,6 +17,11 @@ import { startConnect, stopConnect, connectActions, onConnectInput, onConnectCha
 import { viewSearch, afterSearchRender, onSearchInput, openSearch, searchActions, searchForms } from './search.js';
 import { viewPodcasts, viewPodcast, podcastActions, podcastForms, homeSection as podHome, refreshSubscriptions, fmtTime as podTime } from './podcasts.js';
 import { DEMO } from './api.js';
+import { RADIO_TAGS, findStations, radioFavs, isRadioFav, toggleRadioFav } from './radio.js';
+import { adoptMissing, parkTrack, forgetAway } from './library.js';
+import { startSync, syncNow, syncActions, onSyncChange, remoteChanged, syncOn, turnOff as syncOff } from './sync.js';
+import { backupPanel, backupActions, onBackupChange } from './backup.js';
+import { viewAdmin, adminActions, adminForms } from './admin.js';
 import { viewAudius, afterAudiusRender, audiusActions, audiusForms, onAudiusInput, homeSection as audiusHome, fillHome as fillAudiusHome } from './audius.js';
 import { viewJamendo, afterJamendoRender, jamendoActions, jamendoForms, onJamendoInput } from './jamendo.js';
 import { editTrackSheet, metaActions, metaForms, onMetaChange } from './meta.js';
@@ -48,12 +53,6 @@ const ui = (() => {
   }
 })();
 const saveUi = () => localStorage.setItem(UI_KEY, JSON.stringify(ui));
-
-const RADIO_FAV_KEY = 'melody.radioFavs';
-let radioFavs = (() => {
-  try { return JSON.parse(localStorage.getItem(RADIO_FAV_KEY) || '[]'); } catch { return []; }
-})();
-const saveRadioFavs = () => localStorage.setItem(RADIO_FAV_KEY, JSON.stringify(radioFavs));
 
 // ---------- Data ----------
 async function loadAll() {
@@ -124,17 +123,19 @@ const NAV = [
   { id: 'devices', label: 'Geräte', icon: 'devices', action: 'connect' },
   { id: 'account', label: 'Konto & Abo', icon: 'account' },
   { id: 'settings', label: 'Einstellungen', icon: 'settings' },
+  { id: 'admin', label: 'Verwaltung', icon: 'person', group: 'own', admin: true },
 ];
+const navItems = () => NAV.filter((n) => !n.admin || state.account?.admin);
 
 function renderNav() {
   const item = (n) => `<button class="nav-item" data-action="${n.action || 'nav'}" data-view="${n.id}">${icon(n.icon)}<span>${n.label}</span></button>`;
   $('#side-nav').innerHTML = ['music', 'find', 'modes', 'own'].map((g) =>
-    `<div class="nav-group">${NAV.filter((n) => n.group === g && n.side !== false).map(item).join('')}</div>`).join('');
+    `<div class="nav-group">${navItems().filter((n) => n.group === g && n.side !== false).map(item).join('')}</div>`).join('');
   $('#bottom-nav').innerHTML = NAV.filter((n) => n.mobile).sort((x, y) => x.mobile - y.mobile).map(item).join('') + item({ id: 'more', label: 'Mehr', icon: 'grid' });
 }
 
 function viewMore() {
-  const list = (test) => `<div class="more-list">${NAV.filter((n) => !n.mobile && test(n)).map((n) =>
+  const list = (test) => `<div class="more-list">${navItems().filter((n) => !n.mobile && test(n)).map((n) =>
     `<button class="sheet-item" data-action="${n.action || 'nav'}" data-view="${n.id}">${icon(n.icon)}${n.label}</button>`).join('')}</div>`;
   return `<h1>Mehr</h1>
     <h2>Musik</h2>${list((n) => ['music', 'find'].includes(n.group))}
@@ -177,6 +178,7 @@ const VIEWS = {
   recap: viewRecap,
   podcast: viewPodcast,
   shared: viewShared,
+  admin: viewAdmin,
 };
 
 let lastViewKey = '';
@@ -210,7 +212,10 @@ function afterRender(view) {
     if (!state.radio.loaded && !state.radio.loading) searchRadio();
     else renderRadioList();
   }
-  if (view === 'settings') updateStorageInfo();
+  if (view === 'settings') {
+    updateStorageInfo();
+    if (state.route.param === 'sicherung') { history.replaceState(null, '', '#/settings'); $('#sicherung')?.scrollIntoView({ block: 'start' }); }
+  }
   if (view === 'account') afterAccountRender();
   if (view === 'search') afterSearchRender();
   const q = state.route.query;
@@ -488,47 +493,13 @@ function viewPlaylist() {
 }
 
 // ---------- Radio ----------
-const RADIO_TAGS = ['Pop', 'Rock', 'Hip-Hop', 'Electronic', 'Jazz', 'Klassik', 'Chillout', 'Schlager', 'Dance', 'News', '80s', 'Lofi'];
-const TAG_QUERY = { Klassik: 'classical', 'Hip-Hop': 'hiphop', Electronic: 'electronic', News: 'news', Chillout: 'chillout', Lofi: 'lofi' };
-
-async function radioApi(path) {
-  for (const host of ['de1', 'nl1', 'at1']) {
-    try {
-      const r = await fetch(`https://${host}.api.radio-browser.info/json/${path}`);
-      if (r.ok) return await r.json();
-    } catch { /* try next mirror */ }
-  }
-  throw new Error('Radio-Verzeichnis nicht erreichbar');
-}
-
-function toStation(s) {
-  return {
-    id: s.stationuuid,
-    name: (s.name || 'Unbekannter Sender').trim(),
-    url: s.url_resolved || s.url,
-    favicon: /^https:\/\//.test(s.favicon || '') ? s.favicon : '',
-    tags: (s.tags || '').split(',').slice(0, 3).join(', '),
-    country: s.countrycode || '',
-    codec: s.codec || '',
-    bitrate: s.bitrate || 0,
-  };
-}
-
 async function searchRadio() {
   const r = state.radio;
   r.loading = true;
   r.error = '';
   if (state.route.view === 'radio') renderRadioList();
-  const params = new URLSearchParams({ limit: '60', hidebroken: 'true', order: 'clickcount', reverse: 'true' });
-  if (r.query) params.set('name', r.query);
-  if (r.tag) params.set('tag', TAG_QUERY[r.tag] || r.tag.toLowerCase());
-  if (!r.query && !r.tag) params.set('countrycode', 'DE');
   try {
-    const list = await radioApi('stations/search?' + params);
-    const secure = location.protocol === 'https:';
-    r.results = list.map(toStation).filter((s) => /^https?:\/\//.test(s.url) && (!secure || s.url.startsWith('https://')));
-    const seen = new Set();
-    r.results = r.results.filter((s) => (seen.has(s.name.toLowerCase()) ? false : seen.add(s.name.toLowerCase())));
+    r.results = await findStations({ query: r.query, tag: r.tag });
     r.loaded = true;
   } catch (e) {
     r.error = e.message;
@@ -540,7 +511,7 @@ async function searchRadio() {
 function stationRows(list) {
   return `<div class="tracks">${list.map((s) => {
     state.stations.set(s.id, s);
-    const fav = radioFavs.some((f) => f.id === s.id);
+    const fav = isRadioFav(s.id);
     const playing = player.mode === 'radio' && player.station?.id === s.id;
     const favLabel = `${fav ? 'Aus Favoriten entfernen' : 'Zu Favoriten hinzufügen'}: ${esc(s.name)}`;
     return `<div class="track station${playing ? ' current' : ''}" data-action="play-station" data-sid="${esc(s.id)}" data-id="${esc(s.id)}">
@@ -570,7 +541,7 @@ function viewRadio() {
       <label class="search">${icon('search')}<input class="input" id="radio-q" type="search" placeholder="Sender suchen …" value="${esc(r.query)}" aria-label="Radiosender suchen"></label>
     </form>
     <div class="tabs">${RADIO_TAGS.map((t) => `<button class="chip${r.tag === t ? ' on' : ''}" data-action="radio-tag" data-tag="${t}">${t}</button>`).join('')}</div>
-    ${radioFavs.length ? `<h2>Deine Sender</h2>${stationRows(radioFavs)}` : ''}
+    ${radioFavs().length ? `<h2>Deine Sender</h2>${stationRows(radioFavs())}` : ''}
     <h2>${title}</h2><div id="radio-list"></div>`;
 }
 
@@ -624,11 +595,12 @@ function viewSettings() {
         <button class="btn btn-danger" data-action="clear-library">${icon('delete')}Bibliothek leeren</button>
       </div>
     </div>
+    ${backupPanel()}
     <div class="panel"><h3>Tastenkürzel</h3>
       <p>Leertaste: Play/Pause · ←/→: 10 s spulen · Umschalt + ←/→: Titel zurück/vor · F: Favorit · ↑/↓: Lautstärke · / oder Strg+K: Suchen · S: Song erkennen · ?: Alle Kürzel</p>
       <button class="btn" data-action="shortcuts" style="margin-top:8px">${icon('settings')}Alle Tastenkürzel anzeigen</button></div>
     <div class="panel"><h3>Über Melody</h3>
-      <p>Deine Musik bleibt auf deinem Gerät. Melody sammelt keine Daten und zeigt niemals Werbung. Radiosender stammen aus dem freien Verzeichnis radio-browser.info.</p></div>`;
+      <p>Deine Musik bleibt auf deinem Gerät. Playlists kommen nur auf den Server, wenn du den Abgleich einschaltest. Melody zeigt niemals Werbung und verfolgt dich nicht. Radiosender stammen aus dem freien Verzeichnis radio-browser.info.</p></div>`;
 }
 
 async function updateStorageInfo() {
@@ -663,7 +635,7 @@ function trackMenu(id, playlistId, index) {
     ${item('m-queue', 'queue', 'Zur Warteschlange hinzufügen')}
     ${item('m-sing', 'mic', 'Mitsingen')}
     ${item('m-add-pl', 'add', 'Zu Playlist hinzufügen')}
-    ${isStream(t) ? item('dl-track', t.downloaded ? 'delete' : 'download', t.downloaded ? 'Download entfernen' : 'Herunterladen (offline hören)') : ''}
+    ${canDownload(t) ? item('dl-track', t.downloaded ? 'delete' : 'download', t.downloaded ? 'Download entfernen' : 'Herunterladen (offline hören)') : ''}
     ${item('m-fav', t.favorite ? 'heart' : 'heartOutline', t.favorite ? 'Aus Lieblingssongs entfernen' : 'Zu Lieblingssongs', t.favorite ? 'on' : '')}
     ${t.source === 'audius' ? (t.permalink ? `<a class="sheet-item" href="${esc(t.permalink)}" target="_blank" rel="noopener">${icon('globe')}Bei Audius öffnen (Künstler unterstützen)</a>` : '') : item('m-album', 'album', 'Zum Album')}
     ${item('m-artist', 'person', 'Zum Künstler')}
@@ -769,6 +741,7 @@ async function addToPlaylist(p, ids) {
 }
 
 async function deleteTrack(id) {
+  if (!isStream(getTrack(id))) await parkTrack(getTrack(id));
   await db.deleteTrack(id);
   const u = state.covers.get(id);
   if (u) URL.revokeObjectURL(u);
@@ -846,6 +819,7 @@ async function importFiles(fileList) {
   if (skipped) parts.push(`${skipped} bereits vorhanden`);
   if (failed) parts.push(`${failed} nicht unterstützt`);
   toast(parts.join(' · '));
+  if (added) await adoptMissing().catch((e) => console.warn(e));
   if (added && navigator.storage?.persist) navigator.storage.persist().catch(() => {});
   render();
 }
@@ -941,7 +915,11 @@ function updatePlayerUI() {
   npFav.setAttribute('aria-pressed', fav ? 'true' : 'false');
   setIcon(npFav, fav ? 'heart' : 'heartOutline');
   document.querySelectorAll('[data-action=shuffle], [data-action=repeat], [data-action=prev], [data-action=next], #np-seek, .np-extra [data-action=speed-menu]')
-    .forEach((el) => { el.disabled = radio; el.style.opacity = radio ? '.35' : ''; });
+    .forEach((el) => {
+      const off = radio && !(['next', 'prev'].includes(el.dataset.action) && player.stations.length > 1);
+      el.disabled = off;
+      el.style.opacity = off ? '.35' : '';
+    });
   updateState();
   updateTime();
   updateVolumeUI();
@@ -1280,7 +1258,7 @@ const ACTIONS = {
     const p = state.playlists.find((x) => x.id === state.menu.playlistId);
     closeSheet();
     const tracks = (p?.trackIds || []).map(getTrack).filter(Boolean);
-    if (!tracks.some(isStream)) { toast('Alle Titel sind bereits auf deinem Gerät.'); return; }
+    if (!tracks.some(canDownload)) { toast('Alle Titel sind bereits auf deinem Gerät.'); return; }
     download(tracks);
   },
   'pl-queue': () => {
@@ -1306,15 +1284,12 @@ const ACTIONS = {
   },
   'play-station': (el) => {
     const s = state.stations.get(el.dataset.sid);
-    if (s) { player.playRadio(s); toast(`Radio: ${s.name}`); }
+    if (s) { player.playRadio(s, isRadioFav(s.id) ? radioFavs() : state.radio.results); toast(`Radio: ${s.name}`); }
   },
   'radio-fav': (el) => {
     const s = state.stations.get(el.dataset.sid);
     if (!s) return;
-    const had = radioFavs.some((f) => f.id === s.id);
-    radioFavs = had ? radioFavs.filter((f) => f.id !== s.id) : [...radioFavs, s];
-    saveRadioFavs();
-    toast(had ? 'Sender entfernt' : 'Sender gespeichert');
+    toast(toggleRadioFav(s) ? 'Sender gespeichert' : 'Sender entfernt');
     const top = $('#main').scrollTop;
     render();
     $('#main').scrollTop = top;
@@ -1343,7 +1318,9 @@ const ACTIONS = {
     render();
   },
   'clear-library': async () => {
-    if (!(await confirmSheet('Alle Titel und Playlists vom Gerät löschen?', 'Alles löschen'))) return;
+    if (!(await confirmSheet(`Alle Titel und Playlists von diesem Gerät löschen?${syncOn() ? ' Der Abgleich wird hier ausgeschaltet, deine anderen Geräte behalten alles.' : ''}`, 'Alles löschen'))) return;
+    await syncOff(); // an emptied device must never empty the others
+    forgetAway();
     for (const t of [...state.tracks]) player.forget(t.id);
     await Promise.all([db.clear('tracks'), db.clear('files'), db.clear('playlists')]);
     for (const u of state.covers.values()) URL.revokeObjectURL(u);
@@ -1354,8 +1331,8 @@ const ACTIONS = {
   },
 };
 
-Object.assign(ACTIONS, accountActions, lyricsActions, forYouActions, studioActions, catalogActions, shareActions, driveActions, partyActions, fitnessActions, recognizeActions, podcastActions, searchActions, recapActions, connectActions, kidsActions, metaActions, audiusActions, jamendoActions);
-const FORMS = { ...accountForms, ...lyricsForms, ...forYouForms, ...driveForms, ...podcastForms, ...searchForms, ...kidsForms, ...metaForms, ...audiusForms, ...jamendoForms };
+Object.assign(ACTIONS, accountActions, lyricsActions, forYouActions, studioActions, catalogActions, shareActions, driveActions, partyActions, fitnessActions, recognizeActions, podcastActions, searchActions, recapActions, connectActions, kidsActions, metaActions, audiusActions, jamendoActions, syncActions, backupActions, adminActions);
+const FORMS = { ...accountForms, ...lyricsForms, ...forYouForms, ...driveForms, ...podcastForms, ...searchForms, ...kidsForms, ...metaForms, ...audiusForms, ...jamendoForms, ...adminForms };
 
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-action]');
@@ -1419,7 +1396,7 @@ document.addEventListener('input', (e) => {
 
 document.addEventListener('change', (e) => {
   const el = e.target;
-  if (onRecognizeChange(el) || onConnectChange(el) || onMetaChange(el)) return;
+  if (onRecognizeChange(el) || onConnectChange(el) || onMetaChange(el) || onBackupChange(el)) return;
   if (el.dataset.a11y) { setA11y(el.dataset.a11y, el.checked); return; }
   if (el.id === 'np-seek') {
     player.seek((el.value / 1000) * (player.media.duration || 0));
@@ -1432,6 +1409,8 @@ document.addEventListener('change', (e) => {
     if (!el.checked && player.settings.eqOn) player.setEqOn(false);
 
     rerenderKeepScroll();
+  } else if (el.dataset.setting === 'sync') {
+    onSyncChange(el);
   } else if (el.dataset.setting === 'eqOn') {
     player.setEqOn(el.checked);
     rerenderKeepScroll();
@@ -1494,7 +1473,7 @@ window.addEventListener('drop', (e) => {
   if (e.dataTransfer?.files?.length && !kidsActive()) importFiles(e.dataTransfer.files);
 });
 
-window.addEventListener('hashchange', () => { closeSheet(); render(); });
+window.addEventListener('hashchange', () => { closeSheet(); if (!openAccountLink()) render(); });
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   state.installPrompt = e;
@@ -1526,7 +1505,12 @@ hooks.toggleFav = toggleFav;
 hooks.prompt = promptSheet;
 hooks.sheetClosed = onSheetClosed;
 hooks.syncVolume = () => updateVolumeUI();
-hooks.accountChanged = (a) => (a?.access && !a.offline ? startConnect() : stopConnect());
+hooks.accountChanged = (a) => {
+  if (a?.access && !a.offline) { startConnect(); syncNow(); } else stopConnect();
+  renderNav();
+};
+hooks.confirm = confirmSheet;
+hooks.libraryRemote = remoteChanged;
 hooks.sing = openSing;
 hooks.recognize = () => recognizeListen();
 hooks.closeSheet = closeSheet;
@@ -1577,8 +1561,10 @@ async function boot() {
   const vol = $('#pb-volume');
   vol.value = player.settings.volume;
   setRangeP(vol);
+  let loaded = false;
   try {
     await loadAll();
+    loaded = true;
   } catch (e) {
     console.error(e);
     toast('Speicher nicht verfügbar – privater Modus?');
@@ -1589,6 +1575,10 @@ async function boot() {
   updatePlayerUI();
   refreshKids();
   refreshSubscriptions().catch(() => {});
+  if (loaded) {
+    await startSync();
+    if (await adoptMissing().catch(() => false)) rerenderKeepScroll();
+  }
 }
 
 boot();

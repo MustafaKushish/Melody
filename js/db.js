@@ -23,6 +23,14 @@ function open() {
   return dbPromise;
 }
 
+// Tells the sync that playlists or songs were written (many writes, one notice).
+let told = false;
+export function changed() {
+  if (told) return;
+  told = true;
+  setTimeout(() => { told = false; window.dispatchEvent(new Event('melody-library')); }, 50);
+}
+
 async function run(stores, mode, fn) {
   const d = await open();
   return new Promise((resolve, reject) => {
@@ -30,7 +38,7 @@ async function run(stores, mode, fn) {
     let result;
     const r = fn(tx);
     if (r && 'onsuccess' in r) r.onsuccess = () => { result = r.result; };
-    tx.oncomplete = () => resolve(result);
+    tx.oncomplete = () => { if (mode === 'readwrite' && [stores].flat().some((s) => s !== 'files')) changed(); resolve(result); };
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error);
   });

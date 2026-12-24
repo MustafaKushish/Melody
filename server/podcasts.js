@@ -1,7 +1,9 @@
 // Podcasts: directory search (Apple Podcasts directory) and a safe proxy for RSS feeds and episode downloads.
 import dns from 'node:dns/promises';
 import net from 'node:net';
-import { Readable } from 'node:stream';
+import http from 'node:http';
+import https from 'node:https';
+import zlib from 'node:zlib';
 import { pipeline } from 'node:stream/promises';
 import { HttpError } from './auth.js';
 
@@ -34,20 +36,49 @@ async function checkUrl(raw) {
   if (u.port && !['80', '443', '8080'].includes(u.port) && !ALLOW_PRIVATE) throw new HttpError(400, 'Port nicht erlaubt.');
   if (!ALLOW_PRIVATE) {
     const host = u.hostname.replace(/^\[|\]$/g, '');
-    const addrs = net.isIP(host) ? [{ address: host }] : await dns.lookup(host, { all: true }).catch(() => []);
+    const addrs = net.isIP(host) ? [{ address: host }] : await resolver.lookup(host, { all: true }).catch(() => []);
     if (!addrs.length) throw new HttpError(400, 'Adresse nicht gefunden.');
     if (addrs.some((a) => privateIp(a.address))) throw new HttpError(400, 'Diese Adresse ist nicht erlaubt.');
   }
   return u;
 }
 
-async function safeFetch(raw, opts = {}) {
+// The address is checked at the moment of connecting, and exactly the checked address is used. A name that answers
+// with a public address first and an internal one afterwards (DNS rebinding) gets nowhere.
+export function safeLookup(host, opts, cb) {
+  resolver.lookup(host, { all: true, family: opts.family || 0 }).then((addrs) => {
+    if (!addrs.length || (!ALLOW_PRIVATE && addrs.some((a) => privateIp(a.address)))) throw new HttpError(400, 'Diese Adresse ist nicht erlaubt.');
+    if (opts.all) cb(null, addrs); else cb(null, addrs[0].address, addrs[0].family);
+  }).catch((e) => cb(e));
+}
+export const resolver = { lookup: dns.lookup }; // replaceable in tests
+
+const DECODERS = { gzip: zlib.createGunzip, 'x-gzip': zlib.createGunzip, deflate: zlib.createInflate, br: zlib.createBrotliDecompress };
+
+// `idle` ends a connection on which nothing arrives any more. There is deliberately no limit for the whole
+// transfer: a long episode on a slow line may take many minutes.
+function open(u, headers, idle) {
+  return new Promise((resolve, reject) => {
+    const req = (u.protocol === 'https:' ? https : http).get(u, {
+      lookup: safeLookup, agent: false, headers: { 'User-Agent': UA, Accept: '*/*', 'Accept-Encoding': 'identity', ...headers },
+    }, resolve);
+    req.setTimeout(idle, () => req.destroy(new Error('Zeitüberschreitung')));
+    req.on('error', reject);
+  });
+}
+
+async function safeFetch(raw, { headers = {}, idle = 15000 } = {}) {
   let url = raw;
   for (let i = 0; i < 5; i++) {
     const u = await checkUrl(url);
-    const r = await fetch(u, { redirect: 'manual', headers: { 'User-Agent': UA, ...(opts.headers || {}) }, signal: AbortSignal.timeout(opts.timeout || 15000) });
-    if (r.status >= 300 && r.status < 400 && r.headers.get('location')) {
-      url = new URL(r.headers.get('location'), u).toString();
+    let r;
+    try { r = await open(u, headers, idle); } catch (e) {
+      if (e instanceof HttpError) throw e;
+      throw new HttpError(502, 'Der Podcast-Server antwortet nicht.');
+    }
+    if (r.statusCode >= 300 && r.statusCode < 400 && r.headers.location) {
+      r.destroy();
+      try { url = new URL(r.headers.location, u).toString(); } catch { throw new HttpError(502, 'Ungültige Weiterleitung.'); }
       continue;
     }
     return { r, finalUrl: u.toString() };
@@ -56,15 +87,21 @@ async function safeFetch(raw, opts = {}) {
 }
 
 async function readLimited(r, max) {
-  const reader = r.body.getReader();
+  const decoder = DECODERS[String(r.headers['content-encoding'] || '').toLowerCase()];
   const chunks = [];
   let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.length;
-    if (size > max) { reader.cancel(); throw new HttpError(413, 'Feed ist zu groß.'); }
-    chunks.push(value);
+  const collect = async (src) => {
+    for await (const c of src) {
+      size += c.length;
+      if (size > max) throw new HttpError(413, 'Feed ist zu groß.');
+      chunks.push(c);
+    }
+  };
+  try {
+    await (decoder ? pipeline(r, decoder(), collect) : pipeline(r, collect));
+  } catch (e) {
+    if (e instanceof HttpError) throw e;
+    throw new HttpError(502, 'Der Feed konnte nicht vollständig geladen werden.');
   }
   return Buffer.concat(chunks);
 }
@@ -89,7 +126,7 @@ export async function searchPodcasts(q) {
 
 export async function proxyFeed(url) {
   const { r, finalUrl } = await safeFetch(url);
-  if (!r.ok) throw new HttpError(502, `Feed nicht erreichbar (${r.status}).`);
+  if (r.statusCode !== 200) { r.destroy(); throw new HttpError(502, `Feed nicht erreichbar (${r.statusCode}).`); }
   const xml = (await readLimited(r, 8 * 1024 * 1024)).toString('utf8');
   if (!/<rss|<feed/i.test(xml.slice(0, 2000))) throw new HttpError(422, 'Das ist kein Podcast-Feed.');
   return { xml, finalUrl };
@@ -97,16 +134,15 @@ export async function proxyFeed(url) {
 
 // Streams an episode to the client so it can be saved for offline listening.
 export async function proxyMedia(url, res, range) {
-  const { r } = await safeFetch(url, { timeout: 60000, headers: range ? { Range: range } : {} });
-  if (!r.ok && r.status !== 206) throw new HttpError(502, `Folge nicht erreichbar (${r.status}).`);
-  const type = r.headers.get('content-type') || 'audio/mpeg';
-  if (!/^(audio|video)\/|application\/octet-stream/.test(type)) throw new HttpError(415, 'Keine Audio- oder Videodatei.');
+  const { r } = await safeFetch(url, { idle: 60000, headers: range ? { Range: range } : {} });
+  if (r.statusCode !== 200 && r.statusCode !== 206) { r.destroy(); throw new HttpError(502, `Folge nicht erreichbar (${r.statusCode}).`); }
+  const type = r.headers['content-type'] || 'audio/mpeg';
+  if (!/^(audio|video)\/|application\/octet-stream/.test(type)) { r.destroy(); throw new HttpError(415, 'Keine Audio- oder Videodatei.'); }
   const headers = { 'Content-Type': type, 'Cache-Control': 'no-store' };
-  for (const h of ['content-length', 'content-range', 'accept-ranges']) if (r.headers.get(h)) headers[h] = r.headers.get(h);
-  res.writeHead(r.status, headers);
-  if (!r.body) { res.end(); return; }
-  // The source may break off, time out, or the listener may leave: end this download only, never the server.
-  await pipeline(Readable.fromWeb(r.body), res).catch(() => res.destroy());
+  for (const h of ['content-length', 'content-range', 'accept-ranges', 'content-encoding']) if (r.headers[h]) headers[h] = r.headers[h];
+  res.writeHead(r.statusCode, headers);
+  // The source may break off or fall silent, or the listener may leave: end this download only, never the server.
+  await pipeline(r, res).catch(() => res.destroy());
 }
 
-export { checkUrl, privateIp };
+export { checkUrl, privateIp, open };

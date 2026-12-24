@@ -1,5 +1,6 @@
 // Account, subscription and voucher screens.
-import { api, euro } from './api.js';
+import { api, euro, DEMO } from './api.js';
+import { syncPanel } from './sync.js';
 import { icon, hydrateIcons } from './icons.js';
 import { $, esc, fmtDate, toast, state, go, openSheet, closeSheet, hooks } from './core.js';
 
@@ -78,6 +79,8 @@ export function renderAccountChip() {
 // ---------- Gate (login / paywall before the app opens) ----------
 let gateResolve = null;
 let authTab = 'register';
+let authEmail = '';
+let resetToken = '';
 
 export function requireAccess(kind) {
   showGate(kind);
@@ -88,7 +91,7 @@ function showGate(kind) {
   const gate = $('#gate');
   gate.hidden = false;
   gate.dataset.kind = kind;
-  gate.innerHTML = kind === 'auth' ? authHTML() : kind === 'offline' ? offlineHTML() : paywallHTML();
+  gate.innerHTML = kind === 'auth' ? authHTML() : kind === 'reset' ? resetHTML() : kind === 'offline' ? offlineHTML() : paywallHTML();
   hydrateIcons(gate);
 }
 
@@ -128,15 +131,17 @@ function authHTML() {
       <button class="chip${authTab === 'register' ? ' on' : ''}" data-action="auth-tab" data-tab="register">Konto erstellen</button>
       <button class="chip${authTab === 'login' ? ' on' : ''}" data-action="auth-tab" data-tab="login">Anmelden</button>
     </div>
-    ${authTab === 'login' ? `
+    ${DEMO ? `<p class="gate-note">${authTab === 'login' ? 'Dein Konto liegt nur auf dem Gerät, auf dem du es erstellt hast. Auf einem neuen Gerät tippst du auf „Konto erstellen“.' : 'Diese Melody-Version speichert dein Konto nur auf diesem Gerät. Du brauchst auf jedem Gerät ein eigenes.'}</p>` : ''}
+    ${authTab === 'forgot' ? forgotHTML() : authTab === 'login' ? `
     <form class="stack" data-form="login">
-      <label>E-Mail<input class="input" name="email" type="email" autocomplete="email" required></label>
+      <label>E-Mail<input class="input" name="email" type="email" autocomplete="email" value="${esc(authEmail)}" required></label>
       <label>Passwort<input class="input" name="password" type="password" autocomplete="current-password" required></label>
       <button class="btn btn-primary block">Anmelden</button>
+      <button type="button" class="link-btn" data-action="auth-tab" data-tab="forgot">Passwort vergessen?</button>
     </form>` : `
     <form class="stack" data-form="register">
       <label>Name<input class="input" name="name" autocomplete="name" maxlength="60" required></label>
-      <label>E-Mail<input class="input" name="email" type="email" autocomplete="email" required></label>
+      <label>E-Mail<input class="input" name="email" type="email" autocomplete="email" value="${esc(authEmail)}" required></label>
       <label>Passwort (mind. 8 Zeichen)<input class="input" name="password" type="password" autocomplete="new-password" minlength="8" required></label>
       <label class="check"><input type="checkbox" name="acceptTerms" required>
         <span>Ich akzeptiere die <a href="legal/agb.html" target="_blank">AGB</a> und habe die <a href="legal/datenschutz.html" target="_blank">Datenschutzerklärung</a> gelesen.</span></label>
@@ -145,6 +150,34 @@ function authHTML() {
     ${from ? `<p class="muted center">${p.trialDays ? `${p.trialDays} Tage gratis, danach ` : ''}ab ${from} pro Monat · jederzeit kündbar${p.plans.some((x) => x.student) ? '<br>Schüler, Azubis & Studierende: halber Preis' : ''}</p>` : ''}
     <p class="muted center small"><a href="legal/impressum.html" target="_blank">Impressum</a> · <a href="legal/datenschutz.html" target="_blank">Datenschutz</a> · <a href="legal/agb.html" target="_blank">AGB</a></p>
   </div>`;
+}
+
+function forgotHTML() {
+  if (DEMO) return '<p>Das Passwort liegt nur auf diesem Gerät, darum kann es niemand zurücksetzen. Erstelle einfach ein neues Konto mit einer anderen E-Mail: Deine Musik und Playlists sind weiter da.</p>';
+  if (!state.pricing?.mail) return '<p>Schreib bitte dem Betreiber (siehe <a href="legal/impressum.html" target="_blank">Impressum</a>). Du bekommst dann einen Link, mit dem du ein neues Passwort festlegst.</p>';
+  return `<form class="stack" data-form="forgot"><p>Wir schicken dir einen Link, mit dem du ein neues Passwort festlegst.</p>
+      <label>E-Mail<input class="input" name="email" type="email" autocomplete="email" value="${esc(authEmail)}" required></label>
+      <button class="btn btn-primary block">Link senden</button></form>`;
+}
+
+function resetHTML() {
+  return `<div class="gate-card">${BRAND}<h1>Neues Passwort</h1><p class="sub">Danach bist du hier angemeldet. Auf allen anderen Geräten meldest du dich mit dem neuen Passwort wieder an.</p>
+    <form class="stack" data-form="reset"><label>Neues Passwort (mind. 8 Zeichen)<input class="input" name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+      <button class="btn btn-primary block">Passwort speichern</button>
+      <button type="button" class="link-btn" data-action="reset-cancel">Abbrechen</button></form></div>`;
+}
+
+// Links from e-mails: #/reset/… and #/verify/…. The secret part leaves the address bar at once.
+export function openAccountLink() {
+  const m = location.hash.match(/^#\/(reset|verify)\/([\w-]+)$/);
+  if (!m || DEMO) return false;
+  history.replaceState(null, '', '#/home');
+  if (m[1] === 'reset') { resetToken = m[2]; showGate('reset'); return true; }
+  api('/auth/verify', { method: 'POST', body: { token: m[2] } }).then(() => {
+    if (state.account) setAccount({ ...state.account, emailVerified: true });
+    toast('Danke, deine E-Mail-Adresse ist bestätigt.');
+  }).catch((e) => toast(e.message));
+  return false;
 }
 
 function offlineHTML() {
@@ -296,6 +329,10 @@ export function viewAccount() {
         <button class="btn" data-action="logout">Abmelden</button>
       </div>
     </div>
+    ${state.pricing?.mail && !a.admin && !a.emailVerified ? `<div class="panel"><h3>${icon('mail')} E-Mail bestätigen</h3><p>Bitte tippe auf den Link in unserer E-Mail an ${esc(a.email)}. So kommst du auch dann wieder an dein Konto, wenn du dein Passwort vergisst.</p>
+      <button class="btn" data-action="verify-send">E-Mail noch einmal senden</button></div>` : ''}
+    ${a.admin ? `<div class="panel"><h3>${icon('person')} Verwaltung</h3><p>Konten, Gutscheine, Schüler-Anfragen und was noch einzurichten ist.</p><button class="btn" data-action="nav" data-view="admin">Verwaltung öffnen</button></div>` : ''}
+    ${syncPanel()}
     ${redeemHTML()}
     ${vouchersShopHTML()}
     <div class="panel"><h3>Meine gekauften Gutscheine</h3><div id="my-vouchers" class="muted">Wird geladen …</div></div>
@@ -375,7 +412,15 @@ async function refreshAndContinue(msg) {
 }
 
 export const accountActions = {
-  'auth-tab': (el) => { authTab = el.dataset.tab; showGate('auth'); },
+  'reset-cancel': async () => {
+    resetToken = '';
+    if (state.account?.access) openApp();
+    else await refreshAndContinue();
+  },
+  'verify-send': async () => {
+    try { await api('/auth/verify/send', { method: 'POST', body: {} }); toast('E-Mail gesendet. Schau auch im Spam-Ordner nach.'); } catch (e) { toast(e.message); }
+  },
+  'auth-tab': (el) => { authEmail = $('#gate [name=email]')?.value || authEmail; authTab = el.dataset.tab; showGate('auth'); },
   'gate-retry': async () => {
     try {
       const a = await loadAccount();
@@ -460,6 +505,25 @@ export const accountForms = {
       setAccount(account);
       toast(`Willkommen zurück, ${account.name}!`);
       afterAccountChange(account);
+    } catch (e) {
+      toast(e.message);
+      if (DEMO && e.status === 404) { authEmail = form.email.value; authTab = 'register'; showGate('auth'); }
+    }
+  },
+  forgot: async (form) => {
+    try {
+      authEmail = form.email.value;
+      await api('/auth/forgot', { method: 'POST', body: { email: authEmail } });
+      form.innerHTML = `<p role="status">Wenn es zu <b>${esc(authEmail)}</b> ein Konto gibt, ist der Link jetzt unterwegs. Er gilt eine Stunde. Schau auch im Spam-Ordner nach.</p>`;
+    } catch (e) { toast(e.message); }
+  },
+  reset: async (form) => {
+    try {
+      const { account } = await api('/auth/reset', { method: 'POST', body: { token: resetToken, password: form.password.value } });
+      resetToken = '';
+      setAccount(account);
+      toast('Dein neues Passwort ist gespeichert.');
+      afterAccountChange(account);
     } catch (e) { toast(e.message); }
   },
   register: async (form) => {
@@ -497,6 +561,10 @@ export const accountForms = {
 // Called on boot: resolves once the user may use the app.
 export async function ensureAccess() {
   await loadPricing();
+  if (openAccountLink()) {
+    await new Promise((res) => { gateResolve = res; });
+    return;
+  }
   let account;
   try {
     account = await loadAccount();
