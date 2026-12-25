@@ -5,7 +5,6 @@ import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
 import androidx.annotation.OptIn;
-import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
@@ -31,14 +30,13 @@ import java.util.Set;
 public final class PlaybackService extends MediaLibraryService {
     private static final Set<String> CAR = Set.of("com.google.android.projection.gearhead", "com.google.android.googlequicksearchbox", "com.google.android.carassistant",
             "com.google.android.wearable.app", "com.google.android.mediasimulator", "com.android.bluetooth");
-    private ExoPlayer nativePlayer;
+    private CarPlayer nativePlayer;
     private WebPlayer webPlayer;
     private MediaLibrarySession session;
 
     @Override public void onCreate() {
         super.onCreate();
-        nativePlayer = new ExoPlayer.Builder(this).setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
-                .setHandleAudioBecomingNoisy(true).setWakeMode(C.WAKE_MODE_NETWORK).build();
+        nativePlayer = new CarPlayer(this, new ExoPlayer.Builder(this).setAudioAttributes(CarPlayer.MUSIC, true).setHandleAudioBecomingNoisy(true).setWakeMode(C.WAKE_MODE_NETWORK).build());
         nativePlayer.addListener(new Player.Listener() {
             @Override public void onPlayWhenReadyChanged(boolean play, int reason) { if (play && WebLink.state.playing) WebLink.command("pause", 0); }
             @Override public void onMediaItemTransition(MediaItem m, int reason) { if (m != null) new Store(PlaybackService.this).setLast(m.mediaId); }

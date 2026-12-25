@@ -100,7 +100,7 @@ public class PhoneTest {
         picture("1-anmeldung");
         js("(()=>{const f=document.querySelector('form[data-form=register]');f.name.value='Test';f.email.value='test@example.com';f.password.value='geheim123';f.acceptTerms.checked=true;f.querySelector('.btn-primary').click()})()");
         until("angemeldet", () -> "true".equals(js("document.querySelector('#gate').hidden")), 30);
-        js("(async()=>{try{window.__test='start';const{hooks}=await import('./js/core.js');const c=await import('./js/catalog.js');const t=await c.ensureTracks((await c.loadCatalog()).slice(0,3));await hooks.createPlaylist('Autofahrt',t.map(x=>x.id));hooks.play(t.map(x=>x.id),0);window.__test='play '+t.length}catch(e){window.__test=String(e&&e.stack||e)}})()");
+        js("(async()=>{try{window.__test='start';const{hooks}=await import(location.origin+'/js/core.js');const c=await import(location.origin+'/js/catalog.js');const t=await c.ensureTracks((await c.loadCatalog()).slice(0,3));await hooks.createPlaylist('Autofahrt',t.map(x=>x.id));hooks.play(t.map(x=>x.id),0);window.__test='play '+t.length}catch(e){window.__test=String(e&&e.stack||e)}})()");
         until("App weiß, was läuft", () -> on(() -> WebLink.state.playing && WebLink.state.duration > 0 && WebLink.state.cover != null), 30);
         car = browser();
         until("Benachrichtigung und Auto zeigen den Song", () -> on(() -> car.isPlaying() && car.getMediaMetadata().title != null && car.getMediaMetadata().title.length() > 0), 15);
@@ -118,6 +118,10 @@ public class PhoneTest {
         Thread.sleep(3000);
         on(() -> { car.seekToNext(); return null; });
         until("im Hintergrund weiter zum nächsten Song", () -> on(() -> WebLink.state.playing && !before.contentEquals(car.getMediaMetadata().title)), 15);
+        on(() -> { car.pause(); return null; });
+        until("Pause im Hintergrund", () -> on(() -> !WebLink.state.playing), 15);
+        on(() -> { car.play(); return null; });
+        until("im Hintergrund wieder an", () -> on(() -> WebLink.state.playing && !WebLink.state.waiting), 15);
         until("Playlists für das Auto", () -> new Store(c).library().optJSONArray("lists") != null && new Store(c).library().getJSONArray("lists").length() > 0, 15);
     }
 
@@ -130,6 +134,14 @@ public class PhoneTest {
         assertEquals(2, songs.value.size());
         on(() -> { car.setMediaItem(new MediaItem.Builder().setMediaId("list/p/1").build()); car.prepare(); car.play(); return null; });
         until("Song läuft im Auto", () -> on(() -> car.isPlaying() && "Nachtfahrt".contentEquals(car.getMediaMetadata().title) && car.getCurrentPosition() > 500), 20);
+        Thread.sleep(1500); // the player has asked for the loudspeaker again by now
+        assertTrue("spielt weiter, " + situation(), on(() -> car.isPlaying()));
+        on(() -> { car.pause(); return null; });
+        until("Pause", () -> on(() -> !car.getPlayWhenReady()), 5);
+        Thread.sleep(1200);
+        assertFalse("bleibt pausiert", on(() -> car.getPlayWhenReady()));
+        on(() -> { car.play(); return null; });
+        until("wieder an", () -> on(() -> car.isPlaying()), 10);
         on(() -> { car.seekToPreviousMediaItem(); return null; });
         until("zurück", () -> on(() -> car.isPlaying() && "Sonnenaufgang".contentEquals(car.getMediaMetadata().title)), 15);
     }

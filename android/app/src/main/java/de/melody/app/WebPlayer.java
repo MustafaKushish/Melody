@@ -1,5 +1,6 @@
 package de.melody.app;
 
+import android.app.ActivityManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -68,8 +69,16 @@ final class WebPlayer extends SimpleBasePlayer {
         SettableFuture<Object> f = SettableFuture.create();
         answer = f;
         handler.postDelayed(() -> f.set(this), 2000);
-        WebLink.command(cmd, value);
+        // Android lets only apps in the foreground start music. In the background our service gets there within moments, because this
+        // player already counts as playing; so the page starts a little later.
+        if (cmd.equals("play") && inBackground()) handler.postDelayed(() -> { if (answer == f) WebLink.command(cmd, value); }, 400);
+        else WebLink.command(cmd, value);
         return f;
+    }
+    private static boolean inBackground() {
+        ActivityManager.RunningAppProcessInfo me = new ActivityManager.RunningAppProcessInfo();
+        ActivityManager.getMyMemoryState(me);
+        return me.importance > ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND;
     }
     private void done() {
         if (answer != null) answer.set(this);
