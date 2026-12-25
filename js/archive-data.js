@@ -13,11 +13,19 @@ export function licence(url) {
   return { name: `CC ${name.toUpperCase()}${v ? ' ' + v : ''}`, url: one(url) };
 }
 
+// "Lina - Nacht [USC-WR-1203.0034]" → "Nacht": labels like to add the artist and their catalogue number.
+const tidy = (title, artist) => {
+  const t = title.replace(/\s*\[[a-z][\w.-]*\d[\w.-]*\]\s*/gi, ' ').trim();
+  const cut = t.toLowerCase().startsWith(artist.toLowerCase()) ? t.slice(artist.length).replace(/^\s+[-–—:]\s+/, '\n') : t;
+  return cut[0] === '\n' && cut.length > 1 ? cut.slice(1) : t;
+};
+
 export function albumOf(doc) {
   const l = licence(doc?.licenseurl);
   const id = one(doc?.identifier);
   if (!l || !/^[\w.-]{1,100}$/.test(id)) return null;
-  return { id, title: one(doc.title) || id, artist: one(doc.creator) || 'Unbekannt', year: (one(doc.year) || one(doc.date)).slice(0, 4), licence: l };
+  const artist = one(doc.creator) || 'Unbekannt';
+  return { id, title: tidy(one(doc.title), artist) || id, artist, year: (one(doc.year) || one(doc.date)).slice(0, 4), licence: l };
 }
 
 const seconds = (v) => {

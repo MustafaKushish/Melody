@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { licence, songsOf, words } from '../js/archive-data.js';
+import { albumOf, licence, songsOf, words } from '../js/archive-data.js';
 import { cleanRef } from '../js/library-data.js';
 
 test('Nur wirklich freie Lizenzen', () => {
@@ -35,4 +35,14 @@ test('Gesperrte Alben und Unsinn ergeben nichts', () => {
 test('Suchwörter können die Abfrage nicht verändern', () => {
   assert.equal(words('jazz) OR mediatype:(movies'), 'jazz or mediatype movies');
   assert.equal(words('  Müller & Söhne "x" '), 'Müller Söhne x');
+});
+
+test('Titel ohne Künstler und Katalognummer davor und dahinter', () => {
+  const title = (title, creator) => albumOf({ identifier: 'x', title, creator, licenseurl: 'https://creativecommons.org/licenses/by/4.0/' }).title;
+  assert.equal(title('Dmitriy Samoylenko - The Elements of Knowledge [USC-WR-1203.0034]', 'Dmitriy Samoylenko'), 'The Elements of Knowledge');
+  assert.equal(title('[GT233] Auxomaux - Anthology (2002 - 2011)', undefined), 'Auxomaux - Anthology (2002 - 2011)');
+  assert.equal(title('Alma', 'Alma'), 'Alma');
+  assert.equal(title('Almanach', 'Alma'), 'Almanach');
+  assert.equal(title('Live [Remix]', 'Alma'), 'Live [Remix]');
+  assert.equal(title('[AB12]', 'Alma'), 'x');
 });

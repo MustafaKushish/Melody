@@ -4,7 +4,8 @@
 name: Android-App
 
 on:
-  pull_request:
+  push:
+    branches-ignore: [main]
     paths: ['android/**', 'js/**', 'css/**', 'catalog/**', 'index.html', 'tools/build-demo.sh', '.github/workflows/android.yml']
   workflow_dispatch:
     inputs:
@@ -35,7 +36,7 @@ jobs:
           gradle-version: 8.14.3
       - name: Prüfen und bauen
         working-directory: android
-        run: gradle --no-daemon testDebugUnitTest lintRelease assembleRelease
+        run: gradle --no-daemon testReleaseUnitTest lintRelease assembleRelease
       - run: cp android/app/build/outputs/apk/release/app-release.apk Melody-Test.apk
       - uses: actions/upload-artifact@v4
         with:
@@ -65,7 +66,7 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: App und Test bauen
         working-directory: android
-        run: gradle --no-daemon assembleDebug assembleDebugAndroidTest
+        run: gradle --no-daemon assembleRelease assembleReleaseAndroidTest
       - name: Auf dem simulierten Handy testen
         run: bash android/phone-test.sh
       - uses: actions/upload-artifact@v4

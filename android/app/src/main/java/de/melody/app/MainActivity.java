@@ -4,6 +4,7 @@ import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.NotificationManager;
+import android.app.SearchManager;
 import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;
@@ -18,6 +19,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.MediaStore;
 import android.provider.Settings;
 import android.util.Base64;
 import android.view.View;
@@ -35,6 +37,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
+import androidx.media3.common.MediaItem;
 import androidx.media3.session.MediaController;
 import androidx.media3.session.SessionToken;
 import androidx.webkit.JavaScriptReplyProxy;
@@ -49,6 +52,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ExecutionException;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -97,12 +102,28 @@ public final class MainActivity extends Activity {
         controller = new MediaController.Builder(this, new SessionToken(this, new ComponentName(this, PlaybackService.class))).buildAsync();
         if (Build.VERSION.SDK_INT >= 33) ask(new String[] {Manifest.permission.POST_NOTIFICATIONS}, this::hello);
         show(getIntent());
+        search(getIntent());
     }
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         if (web == null) return;
+        search(i);
         if (i.getBooleanExtra("fresh", false) || !store.origin().equals(origin)) show(i);
         else if (i.hasExtra("page")) web.evaluateJavascript("location.hash='#/alarm'", null);
+    }
+    /** Asked for by voice: the service looks it up among the stations and playlists, just like in the car. */
+    private void search(Intent i) {
+        if (!MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH.equals(i.getAction())) return;
+        String words = i.getStringExtra(SearchManager.QUERY);
+        MediaItem wanted = new MediaItem.Builder().setRequestMetadata(new MediaItem.RequestMetadata.Builder().setSearchQuery(words == null ? "" : words).build()).build();
+        controller.addListener(() -> {
+            try {
+                MediaController c = controller.get();
+                c.setMediaItem(wanted);
+                c.prepare();
+                c.play();
+            } catch (ExecutionException | InterruptedException | CancellationException e) { /* the service did not start */ }
+        }, main::post);
     }
     private void setup(boolean offline) {
         startActivity(new Intent(this, SetupActivity.class).putExtra(SetupActivity.OFFLINE, offline));

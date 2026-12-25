@@ -123,6 +123,13 @@ public class PhoneTest {
         until("zurück", () -> on(() -> car.isPlaying() && "Sonnenaufgang".contentEquals(car.getMediaMetadata().title)), 15);
     }
 
+    @Test public void voiceSearchStartsPlaylist() throws Exception {
+        new Store(c).setLibrary(new JSONObject("{radio:[],lists:[{id:'p',name:'Autofahrt',songs:[{id:'b',title:'Nachtfahrt',url:'" + Store.LOCAL + "/catalog/nachtfahrt.mp3'}]}]}"));
+        activity = in.startActivitySync(new Intent(android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH).setClass(c, MainActivity.class).putExtra("query", "Autofahrt").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        car = browser();
+        until("Playlist läuft", () -> on(() -> car.isPlaying() && "Nachtfahrt".contentEquals(car.getMediaMetadata().title)), 30);
+    }
+
     @Test public void alarmRingsAndCanBeStopped() throws Exception {
         java.time.LocalTime soon = java.time.LocalTime.now().plusMinutes(1);
         if (soon.getMinute() == java.time.LocalTime.now().plusSeconds(5).getMinute()) soon = soon.plusMinutes(1);

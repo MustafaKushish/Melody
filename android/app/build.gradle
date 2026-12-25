@@ -34,13 +34,9 @@ android {
     }
     buildTypes {
         debug { signingConfig signingConfigs.test }
-        release {
-            signingConfig signingConfigs.test
-            minifyEnabled true
-            shrinkResources true
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
-        }
+        release { signingConfig signingConfigs.test }
     }
+    testBuildType 'release' // the phone test runs with exactly the file that people install
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
@@ -55,11 +51,11 @@ android {
 tasks.named('preBuild') { dependsOn webApp }
 
 dependencies {
-    def media3 = '1.8.0'
+    def media3 = '1.11.2'
     implementation "androidx.media3:media3-exoplayer:$media3"
     implementation "androidx.media3:media3-exoplayer-hls:$media3"
     implementation "androidx.media3:media3-session:$media3"
-    implementation 'androidx.webkit:webkit:1.14.0'
+    implementation 'androidx.webkit:webkit:1.18.0'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.robolectric:robolectric:4.16'
     androidTestImplementation 'androidx.test:runner:1.7.0'

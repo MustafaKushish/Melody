@@ -11,8 +11,8 @@ EMU=$!
 trap 'mkdir -p phone-out; adb logcat -d > phone-out/logcat.txt || true; cp emulator.log phone-out/ || true; kill $EMU || true' EXIT
 timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
 adb shell settings put global window_animation_scale 0
-adb install -r -g android/app/build/outputs/apk/debug/app-debug.apk
-adb install -r android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb install -r -g android/app/build/outputs/apk/release/app-release.apk
+adb install -r android/app/build/outputs/apk/androidTest/release/app-release-androidTest.apk
 adb shell am instrument -w "$PKG.test/androidx.test.runner.AndroidJUnitRunner" | tee result.txt
 mkdir -p phone-out
 adb pull "/sdcard/Android/data/$PKG/files/." phone-out/ || true
