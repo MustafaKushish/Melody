@@ -79,6 +79,40 @@ db.exec(`
     updated_at INTEGER NOT NULL
   );
 
+  CREATE TABLE IF NOT EXISTS shared_lists (
+    id         TEXT PRIMARY KEY,
+    owner_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name       TEXT NOT NULL,
+    invite     TEXT NOT NULL UNIQUE,
+    created_at INTEGER NOT NULL,
+    rev        INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS shared_members (
+    list_id   TEXT NOT NULL REFERENCES shared_lists(id) ON DELETE CASCADE,
+    user_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    joined_at INTEGER NOT NULL,
+    PRIMARY KEY (list_id, user_id)
+  );
+  CREATE INDEX IF NOT EXISTS shared_members_user ON shared_members(user_id);
+  CREATE TABLE IF NOT EXISTS shared_items (
+    list_id  TEXT NOT NULL REFERENCES shared_lists(id) ON DELETE CASCADE,
+    key      TEXT NOT NULL,
+    json     TEXT NOT NULL,
+    added_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    pos      INTEGER NOT NULL,
+    added_at INTEGER NOT NULL,
+    PRIMARY KEY (list_id, key)
+  );
+
+  CREATE TABLE IF NOT EXISTS feedback (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    text       TEXT NOT NULL,
+    info       TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    done       INTEGER NOT NULL DEFAULT 0
+  );
+
   CREATE TABLE IF NOT EXISTS lyrics_cache (
     key        TEXT PRIMARY KEY,
     json       TEXT NOT NULL,

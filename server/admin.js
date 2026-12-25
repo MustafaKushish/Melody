@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { db, now, tx } from './db.js';
 import { HttpError, getUser, publicAccount, extendPremium, isAdmin, createLink } from './auth.js';
 import { createVoucher } from './billing.js';
+import { openFeedback } from './feedback.js';
 import { mailEnabled } from './mail.js';
 import { aiEnabled } from './ai.js';
 import { recognitionEnabled } from './recognize.js';
@@ -21,6 +22,7 @@ export function overview() {
     premium: count(`SELECT COUNT(*) AS n FROM users WHERE premium_until > ? OR sub_status IN ('active', 'trialing', 'past_due')`, t),
     week: count('SELECT COUNT(*) AS n FROM users WHERE created_at > ?', t - 7 * 86400000),
     vouchersOpen: count('SELECT COUNT(*) AS n FROM vouchers WHERE redeemed_at IS NULL'),
+    reports: openFeedback(),
     // What still has to be set up before selling subscriptions.
     checks: [
       { id: 'https', ok: PUBLIC_URL.startsWith('https://'), label: 'Sichere Adresse (https)' },

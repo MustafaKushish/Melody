@@ -15,6 +15,10 @@ import { recognize, recognitionEnabled, addWish, topWishes } from './recognize.j
 import { searchPodcasts, proxyFeed, proxyMedia } from './podcasts.js';
 import { openStream, updateState, command, dropSession, dropUser, notify } from './connect.js';
 import { readSync, writeSync, deleteSync } from './sync.js';
+import {
+  listTogether, createTogether, addItems, removeItem, moveItem, renameTogether, inviteCode, peek, joinTogether, leaveTogether, kick, leaveAll,
+} from './together.js';
+import { addFeedback, listFeedback, finishFeedback } from './feedback.js';
 import { mailEnabled } from './mail.js';
 import { overview, listUsers, grant, resetLink, newVouchers, listVouchers } from './admin.js';
 import { PORT, PUBLIC_URL, DEMO_PAYMENTS, TRUST_PROXY, CLIENT_IP_HEADER, STUDENT_AUTO_APPROVE, ADMIN_TOKEN } from './config.js';
@@ -104,6 +108,7 @@ route('POST', '/api/account/delete', ({ req, body, res }) => {
   if (u.stripe_sub && ['active', 'trialing', 'past_due'].includes(u.sub_status) && !u.cancel_at_period_end) {
     throw new HttpError(409, 'Bitte kündige zuerst dein Abo unter „Abo verwalten“.');
   }
+  leaveAll(u.id);
   deleteAccount(u.id);
   dropUser(u.id);
   res.setHeader('Set-Cookie', sessionCookie('', SECURE));
@@ -198,6 +203,31 @@ route('POST', '/api/sync/delete', ({ req }) => {
   notify(u.id, 'library', deleteSync(u));
   return { ok: true };
 });
+
+// Shared playlists
+route('GET', '/api/together', ({ req }) => ({ lists: listTogether(withAccess(req)) }));
+route('GET', '/api/together/peek', ({ req, query }) => {
+  const u = withAccess(req);
+  rateLimit(`peek:${u.id}`, 60, 3600000);
+  return peek(u, query.get('code'));
+});
+for (const [step, fn] of Object.entries({
+  create: createTogether, add: addItems, remove: removeItem, move: moveItem, rename: renameTogether, invite: inviteCode, join: joinTogether, leave: leaveTogether, kick,
+})) {
+  route('POST', `/api/together/${step}`, ({ req, body }) => {
+    const u = withAccess(req);
+    rateLimit(`together:${u.id}`, 600, 3600000);
+    return fn(u, body);
+  });
+}
+
+route('POST', '/api/feedback', ({ req, body }) => {
+  const u = authed(req);
+  rateLimit(`feedback:${u.id}`, 10, 86400000);
+  return addFeedback(u, body);
+});
+route('GET', '/api/admin/feedback', ({ req }) => { admin(req); return { reports: listFeedback() }; });
+route('POST', '/api/admin/feedback/done', ({ req, body }) => { admin(req); return finishFeedback(body); });
 
 // Melody Connect
 route('GET', '/api/connect/stream', ({ req, res, query }) => {
