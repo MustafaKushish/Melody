@@ -2,7 +2,7 @@
 // merged. Used by the sync between devices and by the backup file. Pure logic, no DOM – see tests/library-data.test.mjs.
 //
 // A song is described by a key that is the same on every device: cat:… (Melody catalog), aud:… (Audius),
-// jam:… (Jamendo) or own:file name|size for the listener's own files. The audio itself is never included.
+// jam:… (Jamendo), ia:… (Internet Archive) or own:file name|size for the listener's own files. The audio itself is never included.
 
 export const EMPTY = Object.freeze({ v: 1, playlists: [], favs: [], radio: [], pods: [] });
 
@@ -17,22 +17,22 @@ const web = (v, httpsOnly = true) => {
 const arr = (v, max) => (Array.isArray(v) ? v.slice(0, max) : []);
 const unique = (list, key) => { const seen = new Set(); return list.filter((x) => x && !seen.has(x[key]) && seen.add(x[key])); };
 
-const KEY = /^(?:cat:[\w-]{1,80}|aud:[\w-]{1,40}|jam:\d{1,20}|own:.{1,400})$/;
+const KEY = /^(?:cat:[\w-]{1,80}|aud:[\w-]{1,40}|jam:\d{1,20}|ia:[\w.-]{1,100}\/[\w.~%!*()-]{1,400}|own:.{1,400})$/;
 export function keyOf(t) {
-  if (t.source === 'catalog' || t.source === 'audius' || t.source === 'jamendo') return t.id;
+  if (t.source === 'catalog' || t.source === 'audius' || t.source === 'jamendo' || t.source === 'archive') return t.id;
   const s = t.fileName ? `${t.fileName}|${t.size || 0}` : `${t.title}|${t.artist}`;
   return `own:${text(s.normalize('NFC'), 390)}`; // macOS and Windows spell umlauts in file names differently
 }
 export function refOf(t) {
   const r = { k: keyOf(t), t: t.title, a: t.artist };
-  if (t.source === 'audius' || t.source === 'jamendo') Object.assign(r, { d: t.duration || 0, g: t.genre || '', art: t.artwork || '', url: t.source === 'jamendo' ? t.url : '' });
+  if (['audius', 'jamendo', 'archive'].includes(t.source)) Object.assign(r, { d: t.duration || 0, g: t.genre || '', art: t.artwork || '', url: t.source === 'jamendo' ? t.url : '' });
   return cleanRef(r);
 }
-function cleanRef(r) {
-  const k = text(r?.k, 400);
+export function cleanRef(r) {
+  const k = text(r?.k, 510);
   if (!KEY.test(k)) return null;
   const out = { k, t: text(r.t, 200), a: text(r.a, 200) };
-  if (k.startsWith('aud:') || k.startsWith('jam:')) {
+  if (/^(?:aud|jam|ia):/.test(k)) {
     Object.assign(out, { d: num(r.d), g: text(r.g, 60), art: web(r.art) });
     if (k.startsWith('jam:')) {
       const url = web(r.url);

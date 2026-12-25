@@ -872,3 +872,33 @@ label.check input:checked {
 #ad-link { margin-top: 12px; }
 .voucher-row { flex-wrap: wrap; }
 .voucher-row code { white-space: nowrap; }
+
+/* ---------- Weekly mix, reports, alarm clock ---------- */
+#home-weekly:empty, #sr-archive:empty, #sr-jamendo:empty { display: none; }
+.weekly { display: flex; align-items: center; gap: 20px; margin-top: 30px; }
+.weekly .cover { width: 132px; flex: none; }
+.weekly h2 { margin: 0 0 6px; }
+.weekly p { margin: 0 0 14px; color: var(--text-2); max-width: 52ch; }
+@media (max-width: 500px) { .weekly { gap: 14px; align-items: flex-start; } .weekly .cover { width: 92px; } }
+.report { display: grid; gap: 10px; padding: 0 10px 10px; }
+.report textarea { width: 100%; resize: vertical; min-height: 120px; font: inherit; }
+.report summary, .report-row summary { cursor: pointer; font-size: 13px; color: var(--text-2); padding: 4px 0; }
+.report details p, .report-row details span { overflow-wrap: anywhere; }
+.report-row p { margin: 4px 0; white-space: pre-wrap; color: var(--text); }
+.report-row.done p { color: var(--text-3); }
+.alarm { display: flex; align-items: center; gap: 14px; border-top: 1px solid var(--line); }
+.alarm:first-child { border-top: 0; }
+.alarm-open { flex: 1; min-width: 0; display: grid; grid-template-columns: auto 1fr; column-gap: 16px; align-items: baseline; padding: 14px 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.alarm-open b { grid-row: span 2; align-self: center; font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.alarm-open .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alarm.off .alarm-open { color: var(--text-3); }
+.alarm-form { display: grid; gap: 12px; padding: 0 10px 10px; }
+.alarm-time { font-size: 32px; font-weight: 700; text-align: center; padding: 12px; }
+.alarm-form p { margin: 0; }
+.alarm-days { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.alarm-days legend { padding: 0 0 8px; }
+.alarm-days input { position: absolute; opacity: 0; pointer-events: none; }
+.alarm-days span { display: grid; place-items: center; min-height: 44px; border-radius: 12px; background: var(--key); cursor: pointer; }
+.alarm-days span { box-shadow: var(--up); }
+.alarm-days input:checked + span { background: var(--lit); color: var(--text); font-weight: 650; box-shadow: var(--locked); transform: translateY(1px); }
+.alarm-days input:focus-visible + span { outline: 2px solid var(--text); outline-offset: 2px; }

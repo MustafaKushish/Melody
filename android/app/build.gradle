@@ -1,0 +1,63 @@
+plugins { id 'com.android.application' }
+
+// The web app itself is packed into the app, so Melody also works without a server.
+def webDir = layout.buildDirectory.dir('melody/web')
+def webApp = tasks.register('webApp', Exec) {
+    def root = rootProject.projectDir.parentFile
+    workingDir root
+    commandLine 'bash', 'tools/build-demo.sh', webDir.get().asFile.path
+    ['js', 'css', 'icons', 'catalog', 'podcasts', 'legal', 'vendor'].each { inputs.dir(new File(root, it)) }
+    inputs.files(new File(root, 'index.html'), new File(root, 'sw.js'), new File(root, 'manifest.webmanifest'), new File(root, 'tools/build-demo.sh'))
+    outputs.dir webDir
+}
+
+android {
+    namespace 'de.melody.app'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'de.melody.app.test'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '1.0'
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+    signingConfigs {
+        // This key is public on purpose: it only marks test versions, so that a new one installs over the old one.
+        // An app for the Play Store needs its own secret key that never goes into this repository.
+        test {
+            storeFile file('../test-key.p12')
+            storePassword 'android'
+            keyAlias 'melody-test'
+            keyPassword 'android'
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.test }
+        release { signingConfig signingConfigs.test }
+    }
+    testBuildType 'release' // the phone test runs with exactly the file that people install
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    sourceSets.main.assets.srcDir layout.buildDirectory.dir('melody')
+    testOptions.unitTests {
+        includeAndroidResources = true
+        all { systemProperty 'robolectric.offline', System.getProperty('robolectric.offline', 'false') }
+    }
+    lint { abortOnError true; warningsAsErrors false; disable 'GradleDependency', 'AndroidGradlePluginVersion', 'NewerVersionAvailable' }
+}
+tasks.named('preBuild') { dependsOn webApp }
+
+dependencies {
+    def media3 = '1.11.2'
+    implementation "androidx.media3:media3-exoplayer:$media3"
+    implementation "androidx.media3:media3-exoplayer-hls:$media3"
+    implementation "androidx.media3:media3-session:$media3"
+    implementation 'androidx.webkit:webkit:1.18.0'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.16'
+    androidTestImplementation 'androidx.test:runner:1.7.0'
+    androidTestImplementation 'androidx.test.ext:junit:1.3.0'
+}

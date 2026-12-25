@@ -6,6 +6,8 @@ Melody ist eine Musik-App für **iPhone, iPad, Android, Windows, macOS und Linux
 
 ## ✨ Funktionen
 
+> **Neu in Melody 4.1:** Gemeinsame Playlists mit Freunden und Familie, jede Woche ein neuer Mix, freie Alben aus dem Internet Archive, „Problem melden“ und eine Test-App für Android mit Musik auf dem Autobildschirm und Wecker.
+>
 > **Neu in Melody 4.0:** Komplett neues Design. Melody sieht aus und fühlt sich an wie ein edles Hi-Fi-Gerät: echte Tasten statt flacher Knöpfe, eine warme Lichtfarbe statt bunter Verläufe, eine eigene Schrift und eine dunkle und eine silberne Ausführung.
 >
 > **Neu in Melody 3.5:** Neues Design mit Glas-Flächen und Animationen, ein Player mit Schallplatte und Farben aus dem Cover, und im Fitness-Modus überlappt nichts mehr.
@@ -88,6 +90,14 @@ Melody ist eine Musik-App für **iPhone, iPad, Android, Windows, macOS und Linux
 - Nur Gehörtes bleibt aus der Bibliothek. **Liken, zu einer Playlist hinzufügen oder herunterladen** übernimmt den Song in die Bibliothek. „Bei Audius öffnen“ führt zur Künstlerseite.
 - Nur frei streambare Songs werden gezeigt (keine kostenpflichtigen oder gesperrten). Schnittstelle: `https://api.audius.co/v1` mit `app_name=Melody`.
 
+### 🏛 Freie Alben (Internet Archive)
+- Ganze Alben, Konzerte und alte Aufnahmen aus dem [Internet Archive](https://archive.org), über „Freie Musik“ und die normale Suche.
+- Gezeigt wird nur, was eine freie Lizenz hat: gemeinfrei, CC0, CC BY oder CC BY-SA. Die Lizenz steht beim Album.
+
+### 🗓 Dein Wochenmix
+- Jeden Montag ein neuer Mix: zwei Songs aus deiner Bibliothek, ein neuer von Audius, und so weiter. Was du oft hörst und magst, kommt eher vor, die neuen Songs passen zu deinen Lieblings-Genres.
+- Der Mix entsteht auf dem Gerät und bleibt die ganze Woche gleich.
+
 ### 🔎 Suche über alles
 - **Ein Suchfeld für alles**: Songs, Künstler, Alben, Playlists, Podcasts und Folgen, Radiosender und **Liedtexte**. „Wie heißt das Lied mit … ?“ findet den Song über eine Textzeile und spielt **ab genau dieser Zeile**.
 - Wortanfänge genügen, Umlaute egal („uber“ findet „Über“, „strasse“ findet „Straße“), Treffer werden hervorgehoben.
@@ -164,6 +174,15 @@ Melody ist eine Musik-App für **iPhone, iPad, Android, Windows, macOS und Linux
 - Ein Link enthält die ganze Playlist, ohne Server. Teilen per WhatsApp, Telegram, E-Mail, Kopieren oder über den Teilen-Dialog des Handys.
 - Der Empfänger sieht „Geteilte Playlist von …“, kann sie abspielen und in seine Playlists übernehmen. Katalog-Songs laufen sofort, eigene Dateien werden in seiner Bibliothek gesucht.
 
+### 👥 Gemeinsame Playlists
+- Eine Playlist mit bis zu 20 Personen: Jede Person fügt Songs hinzu, sortiert und entfernt, alle sehen es sofort. Einladen per Link.
+- Wer die Playlist angelegt hat, kann Personen entfernen; der alte Einladungslink gilt danach nicht mehr. Geht diese Person selbst, übernimmt die nächste.
+- Eigene Musikdateien werden nie hochgeladen: Andere hören sie nur, wenn sie dieselbe Datei haben. Braucht den Melody-Server.
+
+### 🛟 Problem melden
+- Einstellungen → „Problem melden“: Text schreiben, absenden. Dazu gehen Name, E-Mail und ein paar technische Angaben (App-Version, Gerät und Browser, geöffnete Seite, Wiedergabe). „Das wird mitgeschickt“ zeigt sie vorher an. Ohne Server lässt sich der Text teilen oder kopieren.
+- Meldungen erscheinen in der Verwaltung im Reiter „Meldungen“ und lassen sich dort abhaken.
+
 ### 💳 Konto, Abo & Gutscheine
 - Konto mit 7 Tagen kostenloser Testphase, ohne Zahlungsdaten.
 - **Monatsabo 4,99 €** oder **Jahresabo 49,99 €** (entspricht 4,17 €/Monat, 2 Monate geschenkt).
@@ -223,7 +242,7 @@ Danach `http://localhost:8080` öffnen.
 
 Ohne Stripe-Schlüssel läuft ein **Testmodus**: Abos und Gutscheine lassen sich ausprobieren, es wird nichts abgebucht. Ohne Anthropic-Schlüssel nutzt „Für dich“ die eingebaute Empfehlungs-Engine.
 
-Tests: `npm test` (33 Tests für Konten, Abos, Gutscheine, Stripe-Webhooks, KI-Anfrage, Sicherheit, Song-Erkennung und Tempo-Messung).
+Tests: `npm test` (Konten, Abos, Gutscheine, Stripe-Webhooks, gemeinsame Playlists, Sicherheit, Song-Erkennung, Wochenmix und mehr).
 
 ### 🪟 Melody für Windows (Setup.exe)
 Melody gibt es als installierbares Windows-Programm (Ordner `desktop/`, gebaut mit Electron):
@@ -242,6 +261,21 @@ npm start             # zum Ausprobieren direkt starten
 - Das Setup ist noch nicht digital signiert. Windows SmartScreen zeigt deshalb beim ersten Start „Der Computer wurde durch Windows geschützt“: auf **Weitere Informationen → Trotzdem ausführen** klicken. Für den Verkauf ein Code-Signing-Zertifikat kaufen (ca. 200–400 €/Jahr) und in `desktop/package.json` eintragen.
 - Unter Linux braucht der Build zusätzlich Wine (`apt install wine64`); unter Windows reicht `npm run dist:win`.
 - **Automatisch über GitHub**: Unter „Actions“ → „Windows-Setup“ → „Run workflow“ (oder mit einem Versions-Tag) baut GitHub das Setup auf Windows; es erscheint unter **Releases** zum Herunterladen.
+
+### 📲 Melody für Android (Test-App)
+Ordner `android/`. Die App zeigt Melody und ergänzt, was eine Webseite auf dem Handy nicht darf:
+
+- **Musik bei ausgeschaltetem Bildschirm**, mit Steuerung in der Benachrichtigung, auf dem Sperrbildschirm, am Kopfhörer und am Lenkrad.
+- **Android Auto**: Radiosender und Playlists auf dem Bildschirm des Autos, auch per Sprache („Spiel Bayern 3 auf Melody Test“). Eigene Musikdateien vom Handy laufen im Auto nur über die geöffnete Handy-App.
+- **Wecker mit Musik**: Playlist oder Radiosender, langsam lauter. Startet die Musik nicht, klingelt der normale Klingelton.
+- Beim ersten Start wählt man: Adresse des eigenen Melody-Servers oder „Ohne Server starten“.
+
+**Installieren:** `Melody-Test.apk` auf dem Handy öffnen und „Installieren“ antippen. Android fragt beim ersten Mal, ob Apps aus dieser Quelle erlaubt sind.
+**Im Auto testen:** Android Auto zeigt Apps von außerhalb des Play Stores erst nach einer Freigabe. In den Einstellungen von Android Auto mehrmals auf die Versionsnummer tippen, dann im Menü oben „Entwicklereinstellungen“ → „Unbekannte Quellen“ einschalten.
+
+**Bauen:** „Actions“ → „Android-App“ → „Run workflow“. Die Datei liegt danach beim Lauf unter „Artifacts“, mit dem Haken „Als Release veröffentlichen“ auch unter Releases. Am Computer: `cd android && gradle assembleRelease` (Java 17 oder neuer, Android SDK 36).
+
+Der Schlüssel `android/test-key.p12` ist absichtlich öffentlich und nur für Test-Versionen da. Für den Play Store braucht es einen eigenen geheimen Schlüssel, der nie in dieses Repository gehört, und eine App-Kennung ohne `.test`.
 
 ### Demo ohne Server
 `tools/build-demo.sh` baut eine Version, bei der Konten und Zahlungen im Browser simuliert werden. Sie eignet sich zum Vorführen und lässt sich auf jedem statischen Hosting (z. B. GitHub Pages) betreiben.
@@ -293,15 +327,15 @@ Einen API-Schlüssel unter [console.anthropic.com](https://console.anthropic.com
 
 ## 🚘 Melody im Auto: was heute geht und was als Nächstes kommt
 
-| | Heute (Web-App) | Mit nativer App (Capacitor) |
+| | Web-App | Android-App (`android/`) |
 |---|---|---|
 | Musik über Bluetooth/AUX/USB im Auto | ✅ | ✅ |
 | Titel, Cover und Lenkradtasten im Autodisplay | ✅ (Media Session) | ✅ |
 | Fahrermodus mit Karte, Navigation und Sprachsteuerung auf dem Handy | ✅ | ✅ |
-| Melody **direkt auf dem Bildschirm des Autos** (Apple CarPlay / Android Auto) | ❌ technisch nicht möglich | ✅ mit Audio-App-Freigabe von Apple bzw. Android-Auto-Media-Vorlage |
-| Song-Erkennung über **Shazams eigene Datenbank** (ShazamKit), Erkennen-Knopf im Kontrollzentrum / als Widget | ❌ | ✅ ShazamKit ist für iOS und Android verfügbar (Apple-Entwicklerkonto) |
+| Melody **direkt auf dem Bildschirm des Autos** (Apple CarPlay / Android Auto) | ❌ technisch nicht möglich | ✅ Android Auto. CarPlay braucht eine iPhone-App mit Freigabe von Apple |
+| Song-Erkennung über **Shazams eigene Datenbank** (ShazamKit), Erkennen-Knopf im Kontrollzentrum / als Widget | ❌ | noch nicht, möglich mit ShazamKit (Apple-Entwicklerkonto) |
 | Navigation auf dem Autobildschirm | ❌ | nur mit Navigations-Freigabe (strenge Auflagen) |
-| Autos mit eingebautem Android (Android Automotive: Volvo, Polestar, Renault …) | ❌ | ✅ als Media-App über Google Play |
+| Autos mit eingebautem Android (Android Automotive: Volvo, Polestar, Renault …) | ❌ | noch nicht, geht nur über Google Play |
 
 Für Karten-Kacheln, Ortssuche und Routen nutzt Melody die freien OpenStreetMap-Dienste. Diese sind für Tests gedacht. Bei vielen Nutzern braucht es einen Anbieter (z. B. MapTiler, Stadia Maps, eigener OSRM-Server). Die Adressen lassen sich in `js/drive.js` (`DEFAULT_GEO`) austauschen.
 
@@ -356,8 +390,14 @@ js/backup.js               Sicherungsdatei speichern und laden
 js/radio.js, js/admin.js   Radio-Verzeichnis und Sender; Verwaltung für den Admin
 js/a11y.js                 Barrierefreiheit, Ansagen, Ziehen zum Sortieren, Wischgesten
 js/audius.js               Freie Musik von Audius (Trends, Genres, Suche, Streaming)
+js/archive.js              Freie Alben aus dem Internet Archive (js/archive-data.js: Lizenzen, Titel)
+js/weekly.js               Wochenmix (js/weekly-data.js: Auswahl der Songs)
+js/together.js             Gemeinsame Playlists
+js/feedback.js             Problem melden
+js/native.js, js/alarm.js  Verbindung zur Android-App, Wecker
 js/meta.js                 Infos & Cover (Foto, Online-Suche über MusicBrainz)
 desktop/                   Windows-Programm (Electron, Setup.exe)
+android/                   Android-App (Java, Media3): Hintergrund-Wiedergabe, Android Auto, Wecker
 legal/                     Impressum, AGB, Datenschutz, Widerruf (Vorlagen)
 server/config.js           ★ Preise, Testphase, KI-Limit
 server/index.js            HTTP-Server & API
@@ -369,6 +409,8 @@ server/recognize.js        Song-Erkennung (eigener Katalog + optional AudD)
 server/podcasts.js         Podcast-Suche und Feeds (mit SSRF-Schutz)
 server/connect.js          Melody Connect: Live-Verbindung zwischen den Geräten
 server/sync.js             Abgleich: ein Stand pro Konto, veraltete Schreibzugriffe werden abgelehnt
+server/together.js         Gemeinsame Playlists: Mitglieder, Einladungen, Reihenfolge
+server/feedback.js         Gemeldete Probleme
 server/mail.js, admin.js   E-Mail-Versand (Resend), Schnittstellen der Verwaltung
 server/test/               Automatische Tests
 ```
@@ -383,3 +425,5 @@ server/test/               Automatische Tests
 - Kartendaten erreichen den Server nie, die Zahlung läuft über Stripe. Webhooks werden per Signatur geprüft.
 - Keine Werbung, keine Tracker. Das Ranking der Klangprofile zählt nur anonym.
 - Hörstatistik (Rückblick) und Kinder-Modus-Einstellungen bleiben auf dem Gerät. Melody Connect verbindet nur Geräte desselben Kontos; Befehle an fremde Geräte werden abgelehnt.
+- Gemeinsame Playlists sehen nur ihre Mitglieder. Wer den Einladungslink hat, kann beitreten; der Link lässt sich ungültig machen.
+- Die Android-App spricht nur über https und nur mit der eingestellten Melody-Adresse; andere Seiten öffnen sich im Browser.
