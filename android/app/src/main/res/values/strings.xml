@@ -5,7 +5,7 @@
     <string name="setup_text">Wie möchtest du Melody benutzen?</string>
     <string name="setup_server">Mit deinem Melody-Konto</string>
     <string name="setup_server_text">Trag die Adresse deines Melody-Servers ein. Dann hast du dein Konto, den Abgleich und gemeinsame Playlists.</string>
-    <string name="setup_hint">melody.onrender.com</string>
+    <string name="setup_hint">deine-adresse.onrender.com</string>
     <string name="setup_connect">Verbinden</string>
     <string name="setup_local">Ohne Server starten</string>
     <string name="setup_local_text">Alles bleibt auf diesem Handy. Konto und Zahlungen sind dann nur eine Vorführung.</string>
