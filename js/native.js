@@ -12,6 +12,8 @@ const send = (type, data = {}) => port?.postMessage(JSON.stringify({ type, ...da
 export const openNative = (what) => send('open', { what });
 export const saveAlarms = (list) => { app.alarms = list; send('alarms', { list }); };
 
+export const themeChanged = (color, dark) => send('theme', { color, dark });
+
 const abs = (u) => { try { return new URL(u, location.href).href; } catch { return ''; } };
 const base64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
 

@@ -62,7 +62,7 @@ export const alarmForms = {
 };
 export function onAlarmChange(el) {
   if (!el.dataset.alarm) return false;
-  saveAlarms(app.alarms.map((a) => (a.id === el.dataset.alarm ? { ...a, on: el.checked } : a)));
+  saveAlarms(app.alarms.map((a) => (a.id === el.dataset.alarm ? { ...a, on: el.checked, at: 0 } : a)));
   hooks.rerender();
   return true;
 }

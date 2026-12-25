@@ -28,7 +28,7 @@ import { viewArchive, afterArchiveRender, archiveActions, archiveForms, onArchiv
 import { viewWeekly, weeklyHome, fillWeekly, weeklyActions } from './weekly.js';
 import { togetherSection, viewTogether, viewJoin, sharedLists, loadTogether, forgetTogether, moveShared, togetherActions } from './together.js';
 import { feedbackPanel, feedbackActions, feedbackForms, onFeedbackInput, setVersion } from './feedback.js';
-import { isNative, app as phone, openNative, startNative } from './native.js';
+import { isNative, app as phone, openNative, startNative, themeChanged } from './native.js';
 import { viewAlarm, alarmActions, alarmForms, onAlarmChange } from './alarm.js';
 import { editTrackSheet, metaActions, metaForms, onMetaChange } from './meta.js';
 import { a11y, applyA11y, setA11y, TEXT_SIZES, trapTab, dragKey, registerSorter } from './a11y.js';
@@ -643,6 +643,7 @@ function applyTheme() {
   document.documentElement.style.setProperty('--accent', ui.accent);
   const dark = ui.theme === 'dark' || (ui.theme === 'auto' && !matchMedia('(prefers-color-scheme: light)').matches);
   $('meta[name=theme-color]').content = dark ? '#17111e' : '#e6e2e9';
+  themeChanged($('meta[name=theme-color]').content, dark);
 }
 
 function sheetHead(t) {

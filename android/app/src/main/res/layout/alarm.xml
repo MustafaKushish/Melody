@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/bg" android:gravity="center" android:orientation="vertical" android:padding="24dp">
+    <TextClock android:layout_width="wrap_content" android:layout_height="wrap_content" android:format12Hour="HH:mm" android:format24Hour="HH:mm" android:textColor="@color/text" android:textSize="84sp" android:textStyle="bold" />
+    <TextView android:id="@+id/name" style="@style/Text2" android:layout_marginBottom="64dp" android:gravity="center" android:textSize="18sp" />
+    <Button android:id="@+id/snooze" style="@style/Key" android:minHeight="88dp" android:text="@string/alarm_snooze" android:textSize="22sp" />
+    <Button android:id="@+id/off" style="@style/Key.Main" android:layout_marginTop="16dp" android:minHeight="88dp" android:text="@string/alarm_off" android:textSize="22sp" />
+</LinearLayout>

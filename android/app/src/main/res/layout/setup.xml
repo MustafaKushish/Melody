@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/bg" android:fillViewport="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="vertical" android:padding="24dp">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:accessibilityHeading="true" android:text="@string/setup_title" android:textColor="@color/text" android:textSize="28sp" android:textStyle="bold" />
+        <TextView style="@style/Text2" android:layout_marginTop="6dp" android:text="@string/setup_text" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="32dp" android:labelFor="@+id/address" android:text="@string/setup_server" android:textColor="@color/text" android:textSize="19sp" android:textStyle="bold" />
+        <TextView style="@style/Text2" android:layout_marginTop="4dp" android:text="@string/setup_server_text" />
+        <EditText android:id="@+id/address" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:autofillHints="" android:background="@drawable/field" android:hint="@string/setup_hint" android:imeOptions="actionGo" android:inputType="textUri" android:minHeight="56dp" android:textColor="@color/text" android:textColorHint="@color/text2" android:textSize="17sp" />
+        <TextView android:id="@+id/message" style="@style/Text2" android:layout_marginTop="10dp" android:accessibilityLiveRegion="polite" android:textColor="@color/accent" android:visibility="gone" />
+        <Button android:id="@+id/connect" style="@style/Key.Main" android:layout_marginTop="12dp" android:text="@string/setup_connect" />
+        <TextView style="@style/Text2" android:layout_marginTop="36dp" android:text="@string/setup_local_text" />
+        <Button android:id="@+id/local" style="@style/Key" android:layout_marginTop="12dp" android:text="@string/setup_local" />
+    </LinearLayout>
+</ScrollView>
