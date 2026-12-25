@@ -6,6 +6,8 @@ import { $, esc, toast, state, hooks, openSheet, closeSheet, fmt, setRangeP } fr
 import { loadCatalog, ensureTrack, playable } from './catalog.js';
 import { playEp } from './podcasts.js';
 import { trackById as audiusTrack } from './audius.js';
+import { refOf } from './library-data.js';
+import { openRef } from './library.js';
 
 const C = { es: null, devices: [], me: null, remote: null, lastFrom: 0, sendTimer: 0, lastSent: 0 };
 
@@ -42,6 +44,7 @@ function currentItem() {
   const t = player.track;
   if (!t) return null;
   if (t.source === 'audius') return { kind: 'audius', id: t.audiusId };
+  if (t.source === 'jamendo' || t.source === 'archive') return { kind: 'song', ref: refOf(t) };
   return t.catalogId ? { kind: 'catalog', id: t.catalogId } : { kind: 'local', title: t.title, artist: t.artist };
 }
 
@@ -83,6 +86,7 @@ export function startConnect() {
     if (C.remote) renderRemote();
     else if (!$('#sheet').hidden && $('#sheet .cn-list')) renderList();
   });
+  es.addEventListener('together', () => hooks.togetherChanged?.());
   es.addEventListener('library', (e) => hooks.libraryRemote?.(JSON.parse(e.data)));
   es.addEventListener('command', (e) => runCommand(JSON.parse(e.data)));
   es.addEventListener('error', () => {
@@ -116,6 +120,12 @@ async function playItem(item, position = 0) {
   if (item.kind === 'local') {
     const t = state.tracks.find((x) => x.title === item.title && x.artist === item.artist);
     if (!t) { toast(`„${item.title}“ ist auf diesem Gerät nicht vorhanden.`); return false; }
+    await player.playList([t.id], 0, position);
+    return true;
+  }
+  if (item.kind === 'song') {
+    const t = item.ref && (await openRef(item.ref).catch(() => null));
+    if (!t) { toast('Dieser Song ist gerade nicht erreichbar.'); return false; }
     await player.playList([t.id], 0, position);
     return true;
   }

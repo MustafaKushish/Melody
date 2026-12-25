@@ -5,6 +5,7 @@ import { keyOf, refOf, split, join, fingerprint } from './library-data.js';
 import { loadCatalog, ensureTrack, keepTrack } from './catalog.js';
 import { toTrack as audiusTrack } from './audius.js';
 import { toTrack as jamendoTrack } from './jamendo.js';
+import { toTrack as archiveTrack } from './archive.js';
 import { radioFavs, setRadioFavs } from './radio.js';
 import { subscriptions, setSubscriptions } from './podcasts.js';
 import { player } from './player.js';
@@ -23,23 +24,27 @@ export async function readLibrary() {
   };
 }
 
-// Streamed songs can be put into the library from their description; own files have to be on the device already.
-async function bringIn(ref) {
+export const findRef = (ref) => getTrack(ref.k) || (ref.k.startsWith('own:') ? state.tracks.find((t) => keyOf(t) === ref.k) : null);
+// Turns a description into a song that can be played. Streamed songs are ready at once and are only kept if somebody
+// wants to; own files have to be on the device already.
+export async function openRef(ref) {
   if (ref.k.startsWith('cat:')) {
     const c = (await loadCatalog()).find((x) => 'cat:' + x.id === ref.k);
     return c ? ensureTrack(c) : null;
   }
   const id = ref.k.slice(4);
   if (ref.k.startsWith('aud:')) {
-    return keepTrack(getTrack(ref.k) || audiusTrack({ id, title: ref.t, user: { name: ref.a }, duration: ref.d, genre: ref.g, artwork: { '480x480': ref.art } }));
+    return getTrack(ref.k) || audiusTrack({ id, title: ref.t, user: { name: ref.a }, duration: ref.d, genre: ref.g, artwork: { '480x480': ref.art } });
   }
   if (ref.k.startsWith('jam:')) {
     const t = getTrack(ref.k) || jamendoTrack({ id, name: ref.t, artist_name: ref.a, duration: ref.d, image: ref.art, audio: ref.url });
     if (t.temp && ref.g) t.genre = ref.g;
-    return keepTrack(t);
+    return t;
   }
-  return null;
+  if (ref.k.startsWith('ia:')) return archiveTrack({ path: ref.k.slice(3), title: ref.t, artist: ref.a, duration: ref.d, genre: ref.g });
+  return findRef(ref) || null;
 }
+const bringIn = async (ref) => keepTrack(await openRef(ref));
 
 // Writes `doc` to this device. Returns false without touching anything if the library was changed in the meantime.
 export async function writeLibrary(doc, before) {

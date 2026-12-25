@@ -24,6 +24,12 @@ import { backupPanel, backupActions, onBackupChange } from './backup.js';
 import { viewAdmin, adminActions, adminForms } from './admin.js';
 import { viewAudius, afterAudiusRender, audiusActions, audiusForms, onAudiusInput, homeSection as audiusHome, fillHome as fillAudiusHome } from './audius.js';
 import { viewJamendo, afterJamendoRender, jamendoActions, jamendoForms, onJamendoInput } from './jamendo.js';
+import { viewArchive, afterArchiveRender, archiveActions, archiveForms, onArchiveInput } from './archive.js';
+import { viewWeekly, weeklyHome, fillWeekly, weeklyActions } from './weekly.js';
+import { togetherSection, viewTogether, viewJoin, sharedLists, loadTogether, forgetTogether, moveShared, togetherActions } from './together.js';
+import { feedbackPanel, feedbackActions, feedbackForms, onFeedbackInput, setVersion } from './feedback.js';
+import { isNative, app as phone, openNative, startNative } from './native.js';
+import { viewAlarm, alarmActions, alarmForms, onAlarmChange } from './alarm.js';
 import { editTrackSheet, metaActions, metaForms, onMetaChange } from './meta.js';
 import { a11y, applyA11y, setA11y, TEXT_SIZES, trapTab, dragKey, registerSorter } from './a11y.js';
 import { showArt, trackChanged, playingChanged, nowPlayingOpened, vizColors, artOf } from './fx.js';
@@ -34,7 +40,8 @@ import {
   coverUrl, coverHTML, groupCover, setRangeP, skeleton, openSheet, closeSheet, promptSheet, confirmSheet,
 } from './core.js';
 
-const VERSION = '4.0.0';
+const VERSION = '4.1.0';
+setVersion(VERSION);
 
 // The light of the keys. All of them are bright enough for dark lettering.
 const ACCENTS = [['#ffb454', 'Bernstein'], ['#ff8a70', 'Koralle'], ['#ff8fb8', 'Rosé'], ['#c3a2ff', 'Flieder'], ['#8fb0ff', 'Kornblume'],
@@ -117,6 +124,7 @@ const NAV = [
   { id: 'party', label: 'Party', icon: 'party', action: 'party', group: 'modes' },
   { id: 'fitness', label: 'Fitness', icon: 'fitness', action: 'fitness', group: 'modes' },
   { id: 'kids', label: 'Kinder-Modus', icon: 'kids', action: 'kids', group: 'modes' },
+  { id: 'alarm', label: 'Wecker', icon: 'timer', group: 'own', phone: true },
   { id: 'studio', label: 'Sound-Studio', icon: 'tune', group: 'own' },
   { id: 'recap', label: 'Rückblick', icon: 'chart', group: 'own' },
   // On a computer these three sit next to your name and in the player bar.
@@ -125,7 +133,7 @@ const NAV = [
   { id: 'settings', label: 'Einstellungen', icon: 'settings' },
   { id: 'admin', label: 'Verwaltung', icon: 'person', group: 'own', admin: true },
 ];
-const navItems = () => NAV.filter((n) => !n.admin || state.account?.admin);
+const navItems = () => NAV.filter((n) => (!n.admin || state.account?.admin) && (!n.phone || isNative()));
 
 function renderNav() {
   const item = (n) => `<button class="nav-item" data-action="${n.action || 'nav'}" data-view="${n.id}">${icon(n.icon)}<span>${n.label}</span></button>`;
@@ -149,9 +157,9 @@ function parseRoute() {
   state.route = { view: view || 'home', param: decodeURIComponent(rest.join('/') || ''), query: new URLSearchParams(query) };
 }
 
-// Audius and Jamendo share one menu entry; this switches between the two sources.
+// The sources of free music share one menu entry; this switches between them.
 function freeMusicTabs(active) {
-  return `<div class="tabs free-tabs" role="tablist">${[['audius', 'Audius'], ['jamendo', 'Jamendo']].map(([id, label]) =>
+  return `<div class="tabs free-tabs" role="tablist">${[['audius', 'Audius'], ['jamendo', 'Jamendo'], ['archive', 'Alben (Internet Archive)']].map(([id, label]) =>
     `<button class="chip${id === active ? ' on' : ''}" role="tab" aria-selected="${id === active}" data-action="nav" data-view="${id}">${label}</button>`).join('')}</div>`;
 }
 
@@ -159,6 +167,11 @@ const VIEWS = {
   home: viewHome,
   audius: () => viewAudius(freeMusicTabs('audius')),
   jamendo: () => viewJamendo(freeMusicTabs('jamendo')),
+  archive: () => viewArchive(freeMusicTabs('archive')),
+  weekly: viewWeekly,
+  together: viewTogether,
+  join: viewJoin,
+  alarm: viewAlarm,
   library: viewLibrary,
   album: viewAlbum,
   artist: viewArtist,
@@ -183,7 +196,9 @@ const VIEWS = {
 
 let lastViewKey = '';
 function render() {
+  const before = state.route.view;
   parseRoute();
+  if (state.route.view !== before && !['settings', 'more'].includes(before)) state.from = before; // for problem reports
   const { view } = state.route;
   const fn = VIEWS[view] || viewHome;
   document.body.dataset.view = view;
@@ -194,7 +209,7 @@ function render() {
   // A new page fades in; re-renders of the same page (e.g. after a like) stay still.
   const key = `${view}/${state.route.param}`;
   if (key !== lastViewKey) { main.classList.remove('view-enter'); void main.offsetWidth; main.classList.add('view-enter'); lastViewKey = key; }
-  const navView = { jamendo: 'audius', album: 'library', artist: 'library', playlist: 'playlists', premium: 'account', shared: 'playlists', podcast: 'podcasts' }[view] || view;
+  const navView = { jamendo: 'audius', archive: 'audius', weekly: 'foryou', together: 'playlists', join: 'playlists', album: 'library', artist: 'library', playlist: 'playlists', premium: 'account', shared: 'playlists', podcast: 'podcasts' }[view] || view;
   document.querySelectorAll('.nav-item').forEach((el) => {
     const inBar = NAV.some((n) => n.mobile && n.id === navView);
     const on = el.dataset.view === navView || (el.dataset.view === 'more' && !inBar);
@@ -208,6 +223,11 @@ function render() {
 
 function afterRender(view) {
   document.querySelectorAll('#main input[type=range]').forEach(setRangeP);
+  // Rows of chips that scroll sideways: keep the chosen one in sight.
+  document.querySelectorAll('#main .tabs > .chip.on').forEach((c) => {
+    const box = c.parentElement;
+    if (c.offsetLeft - box.offsetLeft + c.offsetWidth > box.scrollLeft + box.clientWidth) box.scrollLeft = c.offsetLeft - box.offsetLeft - 16;
+  });
   if (view === 'radio') {
     if (!state.radio.loaded && !state.radio.loading) searchRadio();
     else renderRadioList();
@@ -223,9 +243,10 @@ function afterRender(view) {
   if (q.get('mode') === 'fitness') { history.replaceState(null, '', '#/home'); openFitness(); }
   if (view === 'recognize' && q.get('auto') === '1') { history.replaceState(null, '', '#/recognize'); recognizeListen(); }
   if (view === 'home' || (view === 'library' && !state.tracks.length)) fillHomeCatalog();
-  if (view === 'home') fillAudiusHome();
+  if (view === 'home') { fillAudiusHome(); fillWeekly(); }
   if (view === 'audius') afterAudiusRender();
   if (view === 'jamendo') afterJamendoRender();
+  if (view === 'archive') afterArchiveRender();
   if (view === 'studio') afterStudioRender();
 }
 
@@ -352,6 +373,7 @@ function viewHome() {
       <button class="btn" data-action="recognize" aria-label="Song erkennen" title="Song erkennen (Taste S)">${icon('waves')}<span class="hide-sm">Song erkennen</span></button></header>
     ${MODES_HTML()}
     ${recent.length ? `<h2>Zuletzt gehört</h2>${trackCards(recent)}` : ''}
+    ${weeklyHome()}
     <section class="ai-banner">
       <div><h2>Wonach ist dir gerade?</h2>
         <p>Melody kennt deinen Geschmack und stellt dir in Sekunden den passenden Mix zusammen.</p></div>
@@ -474,7 +496,7 @@ function viewArtist() {
 }
 
 function viewPlaylists() {
-  return `<h1>Playlists</h1>${playlistCards(state.playlists, true)}`;
+  return `<h1>Playlists</h1>${playlistCards(state.playlists, true)}${togetherSection()}`;
 }
 
 function viewPlaylist() {
@@ -548,7 +570,7 @@ function viewRadio() {
 // ---------- Settings ----------
 function viewSettings() {
   const s = player.settings;
-  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const standalone = isNative() || matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   let install = '';
   if (!standalone) {
     if (state.installPrompt) install = `<button class="btn btn-primary" data-action="install">${icon('download')}Melody installieren</button>`;
@@ -596,6 +618,8 @@ function viewSettings() {
       </div>
     </div>
     ${backupPanel()}
+    ${feedbackPanel()}
+    ${isNative() ? `<div class="panel"><h3>Android-App</h3><p>Version ${esc(phone.version)}, ${phone.mode === 'server' ? `verbunden mit ${esc(location.host)}` : 'ohne Server'}.</p><button class="btn" data-action="phone-setup">${icon('settings')}Verbindung ändern</button></div>` : ''}
     <div class="panel"><h3>Tastenkürzel</h3>
       <p>Leertaste: Play/Pause · ←/→: 10 s spulen · Umschalt + ←/→: Titel zurück/vor · F: Favorit · ↑/↓: Lautstärke · / oder Strg+K: Suchen · S: Song erkennen · ?: Alle Kürzel</p>
       <button class="btn" data-action="shortcuts" style="margin-top:8px">${icon('settings')}Alle Tastenkürzel anzeigen</button></div>
@@ -637,7 +661,7 @@ function trackMenu(id, playlistId, index) {
     ${item('m-add-pl', 'add', 'Zu Playlist hinzufügen')}
     ${canDownload(t) ? item('dl-track', t.downloaded ? 'delete' : 'download', t.downloaded ? 'Download entfernen' : 'Herunterladen (offline hören)') : ''}
     ${item('m-fav', t.favorite ? 'heart' : 'heartOutline', t.favorite ? 'Aus Lieblingssongs entfernen' : 'Zu Lieblingssongs', t.favorite ? 'on' : '')}
-    ${t.source === 'audius' ? (t.permalink ? `<a class="sheet-item" href="${esc(t.permalink)}" target="_blank" rel="noopener">${icon('globe')}Bei Audius öffnen (Künstler unterstützen)</a>` : '') : item('m-album', 'album', 'Zum Album')}
+    ${t.source === 'audius' ? (t.permalink ? `<a class="sheet-item" href="${esc(t.permalink)}" target="_blank" rel="noopener">${icon('globe')}Bei Audius öffnen (Künstler unterstützen)</a>` : '') : t.source === 'archive' ? item('m-archive', 'album', 'Album und Lizenz ansehen') : item('m-album', 'album', 'Zum Album')}
     ${item('m-artist', 'person', 'Zum Künstler')}
     ${item('m-edit', t.cover ? 'edit' : 'image', t.cover ? 'Infos & Cover bearbeiten' : 'Infos & Cover ergänzen')}
     ${item('m-lyrics', 'lyrics', 'Lyrics bearbeiten')}
@@ -649,7 +673,8 @@ function addToPlaylistSheet(ids) {
   state.menu = { ...(state.menu || {}), addIds: ids };
   openSheet(`<h3>Zu Playlist hinzufügen</h3>
     <button class="sheet-item" data-action="pl-add-new">${icon('add')}Neue Playlist …</button>
-    ${state.playlists.map((p) => `<button class="sheet-item" data-action="pl-add" data-id="${esc(p.id)}">${icon('playlist')}${esc(p.name)}<span class="spacer"></span><span class="muted">${p.trackIds.length}</span></button>`).join('')}`);
+    ${state.playlists.map((p) => `<button class="sheet-item" data-action="pl-add" data-id="${esc(p.id)}">${icon('playlist')}${esc(p.name)}<span class="spacer"></span><span class="muted">${p.trackIds.length}</span></button>`).join('')}
+    ${sharedLists().map((l) => `<button class="sheet-item" data-action="tg-add" data-id="${esc(l.id)}">${icon('share')}${esc(l.name)}<span class="spacer"></span><span class="muted">gemeinsam</span></button>`).join('')}`);
 }
 
 function queueSheet() {
@@ -691,6 +716,7 @@ registerSorter('pl', (from, to, id) => {
   rerenderKeepScroll();
   db.put('playlists', p).catch(() => toast('Reihenfolge konnte nicht gespeichert werden.'));
 });
+registerSorter('tg', moveShared);
 registerSorter('queue', (from, to, _arg, list) => {
   const base = +list.dataset.base;
   player.moveInQueue(base + from, base + to);
@@ -1200,6 +1226,7 @@ const ACTIONS = {
     closeSheet(); closeNowPlaying();
     go('album', (t.albumArtist || t.artist) + '\u0001' + t.album);
   },
+  'm-archive': () => { const t = getTrack(state.menu.id); closeSheet(); closeNowPlaying(); go('archive', t.archiveId); },
   'm-artist': () => { const t = getTrack(state.menu.id); closeSheet(); closeNowPlaying(); go('artist', t.artist); },
   'm-edit': () => editTrackSheet(getTrack(state.menu.id)),
   'm-lyrics': () => editLyricsSheet(getTrack(state.menu.id)),
@@ -1249,6 +1276,7 @@ const ACTIONS = {
     state.menu = { playlistId: el.dataset.id };
     openSheet(`<h3>Playlist</h3>
       <button class="sheet-item" data-action="share-playlist">${icon('share')}Playlist teilen</button>
+      ${!DEMO && state.account?.access ? `<button class="sheet-item" data-action="tg-from">${icon('person')}Mit anderen zusammen füllen</button>` : ''}
       <button class="sheet-item" data-action="pl-download">${icon('download')}Playlist herunterladen</button>
       <button class="sheet-item" data-action="pl-queue">${icon('queue')}Zur Warteschlange hinzufügen</button>
       <button class="sheet-item" data-action="pl-rename">${icon('edit')}Umbenennen</button>
@@ -1331,8 +1359,8 @@ const ACTIONS = {
   },
 };
 
-Object.assign(ACTIONS, accountActions, lyricsActions, forYouActions, studioActions, catalogActions, shareActions, driveActions, partyActions, fitnessActions, recognizeActions, podcastActions, searchActions, recapActions, connectActions, kidsActions, metaActions, audiusActions, jamendoActions, syncActions, backupActions, adminActions);
-const FORMS = { ...accountForms, ...lyricsForms, ...forYouForms, ...driveForms, ...podcastForms, ...searchForms, ...kidsForms, ...metaForms, ...audiusForms, ...jamendoForms, ...adminForms };
+Object.assign(ACTIONS, accountActions, lyricsActions, forYouActions, studioActions, catalogActions, shareActions, driveActions, partyActions, fitnessActions, recognizeActions, podcastActions, searchActions, recapActions, connectActions, kidsActions, metaActions, audiusActions, jamendoActions, syncActions, backupActions, adminActions, archiveActions, weeklyActions, togetherActions, feedbackActions, alarmActions, { 'phone-setup': () => openNative('setup') });
+const FORMS = { ...accountForms, ...lyricsForms, ...forYouForms, ...driveForms, ...podcastForms, ...searchForms, ...kidsForms, ...metaForms, ...audiusForms, ...jamendoForms, ...adminForms, ...archiveForms, ...feedbackForms, ...alarmForms };
 
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-action]');
@@ -1364,7 +1392,7 @@ document.addEventListener('submit', async (e) => {
 
 document.addEventListener('input', (e) => {
   const el = e.target;
-  if (onKidsInput(el) || onAudiusInput(el) || onJamendoInput(el) || onConnectInput(el) || onSearchInput(el) || onLyricsInput(el) || onStudioInput(el) || onFitnessInput(el)) return;
+  if (onKidsInput(el) || onAudiusInput(el) || onJamendoInput(el) || onArchiveInput(el) || onFeedbackInput(el) || onConnectInput(el) || onSearchInput(el) || onLyricsInput(el) || onStudioInput(el) || onFitnessInput(el)) return;
   if (el.id === 'lib-search') {
     state.libQuery = el.value;
     rerenderKeepScroll();
@@ -1396,7 +1424,7 @@ document.addEventListener('input', (e) => {
 
 document.addEventListener('change', (e) => {
   const el = e.target;
-  if (onRecognizeChange(el) || onConnectChange(el) || onMetaChange(el) || onBackupChange(el)) return;
+  if (onRecognizeChange(el) || onConnectChange(el) || onMetaChange(el) || onBackupChange(el) || onAlarmChange(el)) return;
   if (el.dataset.a11y) { setA11y(el.dataset.a11y, el.checked); return; }
   if (el.id === 'np-seek') {
     player.seek((el.value / 1000) * (player.media.duration || 0));
@@ -1506,11 +1534,14 @@ hooks.prompt = promptSheet;
 hooks.sheetClosed = onSheetClosed;
 hooks.syncVolume = () => updateVolumeUI();
 hooks.accountChanged = (a) => {
-  if (a?.access && !a.offline) { startConnect(); syncNow(); } else stopConnect();
+  if (a?.access && !a.offline) { startConnect(); syncNow(); loadTogether(); } else stopConnect();
+  if (!a) forgetTogether();
   renderNav();
 };
 hooks.confirm = confirmSheet;
 hooks.libraryRemote = remoteChanged;
+hooks.togetherChanged = loadTogether;
+hooks.addToPlaylist = addToPlaylistSheet;
 hooks.sing = openSing;
 hooks.recognize = () => recognizeListen();
 hooks.closeSheet = closeSheet;
@@ -1546,7 +1577,7 @@ async function boot() {
   renderNav();
   hydrateIcons(document);
   initKids();
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  if ('serviceWorker' in navigator && location.protocol !== 'file:' && location.hostname !== 'appassets.androidplatform.net') {
     // Home-screen apps often just resume instead of reloading: look for a new version whenever Melody comes
     // back to the front, and offer to load it (never reload by itself – music might be playing).
     const hadController = !!navigator.serviceWorker.controller;
@@ -1573,6 +1604,7 @@ async function boot() {
   refreshSleeves().then((n) => { if (n) render(); }).catch(() => {});
   await player.restore();
   updatePlayerUI();
+  startNative();
   refreshKids();
   refreshSubscriptions().catch(() => {});
   if (loaded) {

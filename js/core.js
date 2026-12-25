@@ -72,7 +72,7 @@ export function coverUrl(t) {
 
 export function coverHTML(t, size = '', seed) {
   const u = coverUrl(t);
-  if (u) return `<div class="cover ${size}"><img src="${u}" alt="" loading="lazy" decoding="async"></div>`;
+  if (u) return `<div class="cover ${size}"><img src="${u}" alt="" loading="lazy" decoding="async"${t.cover ? '' : ' onerror="this.remove()"'}></div>`;
   return `<div class="cover ${size}" style="--h:${hue(seed ?? t?.album ?? '')}">${icon('note')}</div>`;
 }
 

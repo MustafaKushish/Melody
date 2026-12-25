@@ -9,8 +9,8 @@ let catalog = null;
 
 export const catalogId = (id) => 'cat:' + id;
 export const isCatalog = (t) => t?.source === 'catalog';
-// Songs that come over the internet: the Melody catalog, Audius and Jamendo.
-export const isStream = (t) => ['catalog', 'audius', 'jamendo'].includes(t?.source);
+// Songs that come over the internet: the Melody catalog, Audius, Jamendo and the Internet Archive.
+export const isStream = (t) => ['catalog', 'audius', 'jamendo', 'archive'].includes(t?.source);
 export const canDownload = (t) => isStream(t) && t.source !== 'jamendo';
 export const isOffline = (t) => !isStream(t) || !!t.downloaded;
 

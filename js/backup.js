@@ -1,4 +1,5 @@
 // Backup file: playlists, favourites, stations, podcasts, histories and settings. Not the music files themselves.
+import { saveFile } from './native.js';
 import { state, toast, hooks, openSheet, closeSheet, plural, esc, fmtDate } from './core.js';
 import { icon } from './icons.js';
 import { player } from './player.js';
@@ -37,6 +38,7 @@ async function save() {
       return done();
     }
   }
+  if (await saveFile(file, name)) return done();
   const a = document.createElement('a');
   a.href = URL.createObjectURL(file);
   a.download = name;

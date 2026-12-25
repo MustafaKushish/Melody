@@ -16,6 +16,8 @@ const save = () => {
   try { localStorage.setItem(KEY, JSON.stringify(data)); dirty = false; } catch { /* storage full */ }
 };
 
+export const listeningDays = () => data.days;
+
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 function today() {
   const k = dayKey();
