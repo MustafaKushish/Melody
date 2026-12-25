@@ -59,7 +59,18 @@ public class PhoneTest {
         long end = System.currentTimeMillis() + seconds * 1000L;
         while (System.currentTimeMillis() < end) { if (f.call()) return; Thread.sleep(250); }
         picture("fehler");
-        fail(what);
+        fail(what + "\n" + situation());
+    }
+    /** What was going on when a test failed. */
+    private String situation() {
+        StringBuilder b = new StringBuilder();
+        try {
+            WebLink.WebState w = on(() -> WebLink.state);
+            b.append("SEITE title=").append(w.title).append(" playing=").append(w.playing).append(" waiting=").append(w.waiting).append(" position=").append(w.position).append(" duration=").append(w.duration).append(" cover=").append(w.cover != null).append(" mode=").append(w.mode);
+            if (car != null) b.append(on(() -> "\nAUTO state=" + car.getPlaybackState() + " playWhenReady=" + car.getPlayWhenReady() + " reason=" + car.getPlaybackSuppressionReason() + " title=" + car.getMediaMetadata().title + " position=" + car.getCurrentPosition() + " error=" + car.getPlayerError()));
+            if (activity != null) b.append("\nWEB ").append(js("JSON.stringify({url:location.href,gate:document.querySelector('#gate')?.hidden,mini:document.querySelector('#mini')?.textContent,toast:document.querySelector('#toast')?.textContent,test:window.__test||'',audio:[...document.querySelectorAll('audio')].map(a=>[a.src.slice(-40),a.paused,a.readyState,a.error?.code,a.currentTime,a.duration])})"));
+        } catch (Exception e) { b.append(" (").append(e).append(")"); }
+        return b.toString();
     }
     private void picture(String name) {
         try (FileOutputStream out = new FileOutputStream(c.getExternalFilesDir(null) + "/" + name + ".png")) {
@@ -89,7 +100,7 @@ public class PhoneTest {
         picture("1-anmeldung");
         js("(()=>{const f=document.querySelector('form[data-form=register]');f.name.value='Test';f.email.value='test@example.com';f.password.value='geheim123';f.acceptTerms.checked=true;f.querySelector('.btn-primary').click()})()");
         until("angemeldet", () -> "true".equals(js("document.querySelector('#gate').hidden")), 30);
-        js("(async()=>{const{hooks}=await import('./js/core.js');const c=await import('./js/catalog.js');const t=await c.ensureTracks((await c.loadCatalog()).slice(0,3));await hooks.createPlaylist('Autofahrt',t.map(x=>x.id));hooks.play(t.map(x=>x.id),0)})()");
+        js("(async()=>{try{window.__test='start';const{hooks}=await import('./js/core.js');const c=await import('./js/catalog.js');const t=await c.ensureTracks((await c.loadCatalog()).slice(0,3));await hooks.createPlaylist('Autofahrt',t.map(x=>x.id));hooks.play(t.map(x=>x.id),0);window.__test='play '+t.length}catch(e){window.__test=String(e&&e.stack||e)}})()");
         until("App weiß, was läuft", () -> on(() -> WebLink.state.playing && WebLink.state.duration > 0 && WebLink.state.cover != null), 30);
         car = browser();
         until("Benachrichtigung und Auto zeigen den Song", () -> on(() -> car.isPlaying() && car.getMediaMetadata().title != null && car.getMediaMetadata().title.length() > 0), 15);

@@ -27,4 +27,8 @@ timeout 120 adb install -r -g android/app/build/outputs/apk/release/app-release.
 timeout 120 adb install -r android/app/build/outputs/apk/androidTest/release/app-release-androidTest.apk
 timeout 600 adb shell am instrument -w "$PKG.test/androidx.test.runner.AndroidJUnitRunner" | tee phone-out/result.txt || true
 timeout 60 adb pull "/sdcard/Android/data/$PKG/files/." phone-out/ || true
-grep -q '^OK (' phone-out/result.txt
+if ! grep -q '^OK (' phone-out/result.txt; then
+  echo "===== Protokoll des Handys ====="
+  timeout 30 adb logcat -d -v time | grep -E "TestRunner|chromium|AudioFocus|MediaFocusControl|ExoPlayer|MediaSessionService|ForegroundService|AndroidRuntime|melody" | grep -vE "HWUI|ResourcesManager|nativeloader" | tail -400 | cut -c1-320
+  exit 1
+fi
