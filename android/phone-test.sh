@@ -29,6 +29,6 @@ timeout 600 adb shell am instrument -w "$PKG.test/androidx.test.runner.AndroidJU
 timeout 60 adb pull "/sdcard/Android/data/$PKG/files/." phone-out/ || true
 if ! grep -q '^OK (' phone-out/result.txt; then
   echo "===== Protokoll des Handys ====="
-  timeout 30 adb logcat -d -v time | grep -E "TestRunner|chromium|AudioFocus|MediaFocusControl|ExoPlayer|MediaSessionService|ForegroundService|AndroidRuntime|melody" | grep -vE "HWUI|ResourcesManager|nativeloader" | tail -400 | cut -c1-320
+  timeout 30 adb logcat -d -v time | grep -E "TestRunner.*(started|finished|failed)|I/Melody|CONSOLE|HardeningEnforcer|MediaFocusControl|FATAL|Background started FGS.*melody|onSessionPlaybackStateChanged.*melody|melody.*(Exception|NotAllowed)|MediaSessionService\(|MSessionImpl|MediaNtf" | tail -400 | cut -c1-300
   exit 1
 fi

@@ -1,8 +1,10 @@
 package de.melody.app;
 
-import android.content.Context;
+import android.app.Service;
 import android.media.AudioManager;
+import android.os.Build;
 import android.os.Handler;
+import android.util.Log;
 import androidx.annotation.OptIn;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
@@ -18,16 +20,19 @@ import androidx.media3.exoplayer.ExoPlayer;
 @OptIn(markerClass = UnstableApi.class)
 final class CarPlayer extends ForwardingPlayer {
     static final AudioAttributes MUSIC = new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build();
-    private static final long LOOK = 250, ASK_AGAIN = 700;
+    private static final long LOOK = 250, STEP = 100;
+    private static final int STEPS = 50;
+    private final Service service;
     private final ExoPlayer player;
     private final AudioManager audio;
     private final Handler handler;
     private boolean wanted;
 
-    CarPlayer(Context c, ExoPlayer player) {
+    CarPlayer(Service service, ExoPlayer player) {
         super(player);
+        this.service = service;
         this.player = player;
-        audio = c.getSystemService(AudioManager.class);
+        audio = service.getSystemService(AudioManager.class);
         handler = new Handler(player.getApplicationLooper());
     }
 
@@ -38,7 +43,7 @@ final class CarPlayer extends ForwardingPlayer {
         forget();
         super.setPlayWhenReady(play);
         wanted = play;
-        if (play) handler.postDelayed(this::look, LOOK);
+        if (play && Build.VERSION.SDK_INT >= 35) handler.postDelayed(this::look, LOOK);
     }
     private void forget() {
         wanted = false;
@@ -47,9 +52,18 @@ final class CarPlayer extends ForwardingPlayer {
     }
     private void look() {
         if (!wanted || player.getPlayWhenReady() || audio.getMode() != AudioManager.MODE_NORMAL) return; // plays, or somebody is on the phone
+        Log.i("Melody", "Android refused the loudspeaker, starting the service first");
         player.setAudioAttributes(MUSIC, false);
         player.play();
-        handler.postDelayed(() -> player.setAudioAttributes(MUSIC, true), ASK_AGAIN); // refused again: the player pauses
+        askAgain(0);
+    }
+    private void askAgain(int step) {
+        handler.postDelayed(() -> {
+            boolean front = Build.VERSION.SDK_INT >= 29 && service.getForegroundServiceType() != 0;
+            if (!front && step < STEPS) { askAgain(step + 1); return; }
+            player.setAudioAttributes(MUSIC, true); // refused again: the player pauses
+            Log.i("Melody", "asked again after " + step + " steps, in the foreground: " + front);
+        }, STEP);
     }
     @Override public void release() { handler.removeCallbacksAndMessages(null); super.release(); }
 }
