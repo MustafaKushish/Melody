@@ -29,6 +29,7 @@ timeout 120 adb install -r android/app/build/outputs/apk/androidTest/release/app
 ok=1
 for round in 1 2 3; do
   echo "Runde $round"
+  adb shell pm clear "$PKG" > /dev
   timeout 300 adb shell am instrument -w "$PKG.test/androidx.test.runner.AndroidJUnitRunner" | tee phone-out/result.txt || true
   grep -q '^OK (' phone-out/result.txt || { ok=; break; }
 done
