@@ -25,9 +25,15 @@ echo "Handy bereit nach ${SECONDS} s"
 adb shell settings put global window_animation_scale 0
 timeout 120 adb install -r -g android/app/build/outputs/apk/release/app-release.apk
 timeout 120 adb install -r android/app/build/outputs/apk/androidTest/release/app-release-androidTest.apk
-timeout 600 adb shell am instrument -w "$PKG.test/androidx.test.runner.AndroidJUnitRunner" | tee phone-out/result.txt || true
+# Three rounds: mistakes in the interplay of app, service and web page often depend on the exact moment.
+ok=1
+for round in 1 2 3; do
+  echo "Runde $round"
+  timeout 300 adb shell am instrument -w "$PKG.test/androidx.test.runner.AndroidJUnitRunner" | tee phone-out/result.txt || true
+  grep -q '^OK (' phone-out/result.txt || { ok=; break; }
+done
 timeout 60 adb pull "/sdcard/Android/data/$PKG/files/." phone-out/ || true
-if ! grep -q '^OK (' phone-out/result.txt; then
+if [ -z "$ok" ]; then
   echo "===== Protokoll des Handys ====="
   timeout 30 adb logcat -d -v time | grep -E "TestRunner.*(started|finished|failed)|I/Melody|CONSOLE|HardeningEnforcer|MediaFocusControl|FATAL|Background started FGS.*melody|onSessionPlaybackStateChanged.*melody|melody.*(Exception|NotAllowed)|MediaSessionService\(|MSessionImpl|MediaNtf" | tail -400 | cut -c1-300
   exit 1

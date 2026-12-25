@@ -55,6 +55,20 @@ public class WebPlayerTest {
         p.seekTo(90_000); idle();
         assertEquals(List.of("pause 0.0", "play 0.0", "next 0.0", "prev 0.0", "seek 90.0"), sent);
     }
+    @Test public void startInTheBackgroundSurvivesALateReport() throws Exception {
+        p = new WebPlayer(Looper.getMainLooper(), (items, i, pos) -> { }) { @Override boolean inBackground() { return true; } };
+        String paused = "{title:'Lied',mode:'library',playing:false,position:50,duration:200,many:true}";
+        state(paused);
+        p.play(); idle();
+        state(paused); // still from the pause before
+        assertTrue("gilt weiter als gestartet", p.getPlayWhenReady());
+        assertEquals("erst muss der Dienst nach vorn", List.of(), sent);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(500));
+        assertEquals(List.of("play 0.0"), sent);
+        p.pause(); p.play(); p.pause();
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(3));
+        assertEquals("der letzte Druck zählt", "pause 0.0", sent.get(sent.size() - 1));
+    }
     @Test public void musicFromTheCarGoesToTheNativePlayer() throws Exception {
         state("{title:'Lied',mode:'library',playing:false,duration:200}");
         p.setMediaItems(List.of(MediaItem.fromUri("https://a.example/1"), MediaItem.fromUri("https://a.example/2")), 1, 0);

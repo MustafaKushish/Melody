@@ -22,13 +22,14 @@ import java.util.List;
 
 /** Shows the player of the web page to Android as if it were a native one. Buttons are passed on to the page. */
 @OptIn(markerClass = UnstableApi.class)
-final class WebPlayer extends SimpleBasePlayer {
+class WebPlayer extends SimpleBasePlayer {
     /** Music picked on the car screen is played by the native player. */
     interface Handover { void play(List<MediaItem> items, int start, long position); }
     private final Handover handover;
     private final Handler handler;
     private WebState s = WebState.NONE;
     private SettableFuture<Object> answer;
+    private Runnable later; // a start that has not been passed on to the page yet
     private long handedOver = -10_000;
 
     WebPlayer(Looper looper, Handover handover) {
@@ -39,7 +40,7 @@ final class WebPlayer extends SimpleBasePlayer {
 
     void update(WebState now) {
         s = now;
-        done();
+        if (later == null) done(); // otherwise this is an old report from before the start
         invalidateState();
     }
 
@@ -65,17 +66,21 @@ final class WebPlayer extends SimpleBasePlayer {
     /** The button stays as pressed until the page reports back, at the latest after two seconds. */
     private ListenableFuture<?> ask(String cmd, double value) {
         if (SystemClock.elapsedRealtime() - handedOver < 1000) return Futures.immediateVoidFuture();
+        if (later != null) handler.removeCallbacks(later);
+        later = null;
         done();
         SettableFuture<Object> f = SettableFuture.create();
         answer = f;
         handler.postDelayed(() -> f.set(this), 2000);
         // Android lets only apps in the foreground start music. In the background our service gets there within moments, because this
         // player already counts as playing; so the page starts a little later.
-        if (cmd.equals("play") && inBackground()) handler.postDelayed(() -> { if (answer == f) WebLink.command(cmd, value); }, 400);
-        else WebLink.command(cmd, value);
+        if (cmd.equals("play") && inBackground()) {
+            later = () -> { later = null; WebLink.command(cmd, value); };
+            handler.postDelayed(later, 400);
+        } else WebLink.command(cmd, value);
         return f;
     }
-    private static boolean inBackground() {
+    boolean inBackground() {
         ActivityManager.RunningAppProcessInfo me = new ActivityManager.RunningAppProcessInfo();
         ActivityManager.getMyMemoryState(me);
         return me.importance > ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND;
