@@ -1,5 +1,6 @@
 // Offline support: the app shell is cached; everything else (radio API, streams) goes to the network.
-const CACHE = 'melody-v24';
+const CACHE = 'melody-v25';
+const GEO_CACHE = 'melody-geo-v1';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css', 'css/design.css', 'css/fonts/archivo-latin.woff2', 'css/fonts/archivo-latin-ext.woff2',
   'js/app.js', 'js/db.js', 'js/icons.js', 'js/player.js', 'js/tags.js',
@@ -29,6 +30,21 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
+  if (req.method === 'GET' && (url.hostname === 'tile.openstreetmap.org' || url.pathname.includes('/route/v1/') || url.hostname === 'nominatim.openstreetmap.org')) {
+    const geoCache = url.hostname === 'tile.openstreetmap.org' ? 'first' : 'network';
+    if (geoCache === 'first') {
+      e.respondWith(caches.open(GEO_CACHE).then((c) => c.match(req).then((r) => r || fetch(req).then((res) => {
+        if (res.ok) c.put(req, res.clone());
+        return res;
+      }))));
+      return;
+    }
+    e.respondWith(fetch(req).then((res) => {
+      if (res.ok) caches.open(GEO_CACHE).then((c) => c.put(req, res.clone()));
+      return res;
+    }).catch(() => caches.open(GEO_CACHE).then((c) => c.match(req)).then((r) => r || new Response(JSON.stringify({ routes: [], error: 'offline' }), { status: 503, headers: { 'Content-Type': 'application/json' } }))));
+    return;
+  }
   // Account, payments, AI and lyrics always go to the server, never to the cache.
   if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.includes('/api/') || url.pathname.endsWith('.mp3')) return;
   if (req.headers.has('range')) return;

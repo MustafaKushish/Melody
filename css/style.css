@@ -766,10 +766,11 @@ a { color: var(--accent-ink); }
   .dv-top { grid-column: 1 / -1; }
 }
 .dv-top { display: flex; align-items: center; gap: 12px; }
-.dv-exit, .dv-pass {
+.dv-exit, .dv-pass, .dv-offline {
   display: inline-flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 18px; border-radius: 16px;
   border: 0; background: #1a1f2b; color: #f5f7fa; font-weight: 700; font-size: 16px;
 }
+.dv-offline { background: #253247; }
 .dv-pass.on { background: #0f766e; }
 .dv-clock { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; margin-left: auto; }
 .dv-speed { display: flex; align-items: baseline; gap: 4px; padding: 6px 14px; border-radius: 14px; background: #1a1f2b; }

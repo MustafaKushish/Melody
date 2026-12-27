@@ -9,6 +9,7 @@ import { GENRES, trending, search as searchAudius } from './audius.js';
 import { search as searchJamendo } from './jamendo.js';
 import { RADIO_TAGS, findStations, radioFavs } from './radio.js';
 import { cleanWish, playWish, genreOf, wantsFree, moodOf, matching, onDevice, MUSIC_APPS, createWatchdog, radioWish, pickStation, compact } from './drive-music.js';
+import { cacheOfflineArea, cachedJson, cacheJson, rememberPlaces, rememberPlaceNames, recallPlaces } from './offline-maps.js';
 
 const DEFAULT_GEO = {
   // Free OpenStreetMap services – for many users switch to a paid provider (MapTiler, Stadia, own OSRM).
@@ -416,9 +417,19 @@ async function searchPlaces(q) {
   const g = geo();
   const u = new URLSearchParams({ q, format: 'json', limit: '5', 'accept-language': 'de', addressdetails: '0' });
   if (D.pos) u.set('viewbox', `${D.pos.lng - 1},${D.pos.lat + 1},${D.pos.lng + 1},${D.pos.lat - 1}`);
-  const r = await fetch(`${g.search}?${u}`);
-  if (!r.ok) throw new Error('Suche nicht erreichbar');
-  return (await r.json()).map((x) => ({ name: x.display_name, lat: +x.lat, lng: +x.lon }));
+  const url = `${g.search}?${u}`;
+  if (navigator.onLine) {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('Suche nicht erreichbar');
+    const places = (await r.json()).map((x) => ({ name: x.display_name, lat: +x.lat, lng: +x.lon }));
+    await rememberPlaces(q, places);
+    await rememberPlaceNames(places);
+    await cacheJson(url, places);
+    return places;
+  }
+  const cached = await recallPlaces(q);
+  if (cached.length) return cached;
+  throw new Error('Ort offline nicht gespeichert');
 }
 
 async function searchAndRoute(q) {
@@ -433,9 +444,17 @@ async function searchAndRoute(q) {
 }
 
 async function fetchRoute(from, to) {
-  const r = await fetch(`${geo().route}/${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=geojson&steps=true`);
-  if (!r.ok) throw new Error('Route nicht verfügbar');
-  const data = await r.json();
+  const url = `${geo().route}/${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=geojson&steps=true`;
+  let data;
+  if (navigator.onLine) {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('Route nicht verfügbar');
+    data = await r.json();
+    await cacheJson(url, data);
+  } else {
+    data = await cachedJson(url);
+    if (!data) throw new Error('Route offline nicht gespeichert');
+  }
   const rt = data.routes?.[0];
   if (!rt) throw new Error('Keine Route gefunden');
   return {
@@ -542,6 +561,7 @@ function guide() {
 
   // Off-route → recalculate (at most every 15 s).
   if (distToRoute(D.pos, r.coords) > 70) {
+    if (!navigator.onLine) { D.offCount = 0; return; }
     if (++D.offCount >= 3 && Date.now() - D.lastReroute > 15000) {
       D.lastReroute = Date.now();
       D.offCount = 0;
@@ -625,6 +645,7 @@ function shell() {
   return `<div class="drive">
     <header class="dv-top">
       <button class="dv-exit" data-action="drive-close" aria-label="Fahrermodus beenden">${icon('close')}<span>Beenden</span></button>
+      <button class="dv-offline" data-action="dv-cache-area" aria-label="Kartenbereich offline speichern">${icon('download')}<span>Karte speichern</span></button>
       <div class="dv-clock" id="dv-clock"></div>
       <div class="dv-speed"><b id="dv-speed">0</b><span>km/h</span></div>
       <button class="dv-pass" id="dv-passenger" data-action="dv-passenger" hidden>${icon('person')}<span>Beifahrer</span></button>
@@ -723,6 +744,17 @@ async function playIds(ids) {
 export const driveActions = {
   drive: () => openDrive(),
   'drive-close': () => closeDrive(),
+  'dv-cache-area': async () => {
+    if (!D.pos) { toast('Warte auf deinen Standort …'); return; }
+    toast('Speichere Kartenbereich offline …', true);
+    try {
+      const result = await cacheOfflineArea(geo().tiles, D.pos.lat, D.pos.lng);
+      toast(`${result.saved} von ${result.total} Kartenkacheln gespeichert`);
+      speak(`${result.saved} Kartenkacheln offline gespeichert.`);
+    } catch (e) {
+      toast(e.message);
+    }
+  },
   'dv-voice': () => listen(),
   'dv-passenger': () => {
     D.passengerUntil = Date.now() + PASSENGER_MIN * 60000;
