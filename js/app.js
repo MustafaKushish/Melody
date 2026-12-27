@@ -32,6 +32,7 @@ import { isNative, app as phone, openNative, startNative, themeChanged } from '.
 import { viewAlarm, alarmActions, alarmForms, onAlarmChange } from './alarm.js';
 import { editTrackSheet, metaActions, metaForms, onMetaChange } from './meta.js';
 import { a11y, applyA11y, setA11y, TEXT_SIZES, trapTab, dragKey, registerSorter } from './a11y.js';
+import { cleanSmartRules, smartTrackIds } from './smart-playlists.js';
 import { showArt, trackChanged, playingChanged, nowPlayingOpened, vizColors, artOf } from './fx.js';
 import { kidsActions, kidsForms, kidsActive, kidsAllows, kidsKey, onKidsInput, initKids, refreshKids } from './kids.js';
 import { viewStudio, afterStudioRender, studioActions, onStudioInput, reportPreset } from './studio.js';
@@ -67,6 +68,14 @@ async function loadAll() {
   state.tracks = tracks;
   state.playlists = playlists.sort((a, b) => a.createdAt - b.createdAt);
   state.map = new Map(tracks.map((t) => [t.id, t]));
+  refreshSmartPlaylists();
+}
+
+function refreshSmartPlaylists() {
+  for (const p of state.playlists) {
+    if (!p.smart) continue;
+    p.trackIds = smartTrackIds(state.tracks, p.smart);
+  }
 }
 
 
@@ -198,6 +207,7 @@ let lastViewKey = '';
 function render() {
   const before = state.route.view;
   parseRoute();
+  refreshSmartPlaylists();
   if (state.route.view !== before && !['settings', 'more'].includes(before)) state.from = before; // for problem reports
   const { view } = state.route;
   const fn = VIEWS[view] || viewHome;
@@ -298,12 +308,13 @@ function albumCards(list, scroller = false) {
 function playlistCards(list, withNew = false) {
   return `<div class="grid">
     ${withNew ? `<button class="card" data-action="new-playlist"><div class="cover md blank">${icon('add')}</div><div class="t">Neue Playlist</div><div class="a">Erstellen</div></button>` : ''}
+    ${withNew ? `<button class="card" data-action="new-smart-playlist"><div class="cover md blank">${icon('sparkle')}</div><div class="t">Neue Smart-Playlist</div><div class="a">Nach Regeln erstellen</div></button>` : ''}
     ${withNew ? `<button class="card" data-action="nav" data-view="library" data-param="favs"><div class="cover md" style="--h:320">${icon('heart')}</div><div class="t">Lieblingssongs</div><div class="a">${plural(state.tracks.filter((t) => t.favorite).length, 'Titel', 'Titel')}</div></button>` : ''}
     ${list.map((p) => `
     <button class="card" data-action="nav" data-view="playlist" data-param="${esc(p.id)}">
       ${groupCover(p.trackIds.map(getTrack).filter(Boolean), 'md', p.name, 'playlist')}
       <div class="t">${esc(p.name)}</div>
-      <div class="a">${plural(p.trackIds.length, 'Titel', 'Titel')}</div>
+      <div class="a">${p.smart ? `${icon('sparkle')}Smart · ` : ''}${plural(p.trackIds.length, 'Titel', 'Titel')}</div>
     </button>`).join('')}</div>`;
 }
 
@@ -502,6 +513,7 @@ function viewPlaylists() {
 function viewPlaylist() {
   const p = state.playlists.find((x) => x.id === state.route.param);
   if (!p) return `<button class="chip back" data-action="back">${icon('back')}Zurück</button><div class="empty">Playlist nicht gefunden</div>`;
+  if (p.smart) p.trackIds = smartTrackIds(state.tracks, p.smart);
   const tracks = p.trackIds.map(getTrack).filter(Boolean);
   const total = tracks.reduce((s, t) => s + (t.duration || 0), 0);
   const rows = trackRows(tracks, { playlistId: p.id, sortable: 'pl:' + p.id, empty: 'Diese Playlist ist leer. Füge Titel über das ⋮-Menü hinzu.' });
@@ -746,6 +758,7 @@ async function toggleFav(t) {
   t.favorite = !t.favorite;
   if (t.temp) await keepTrack(t);
   else await db.put('tracks', t);
+  refreshSmartPlaylists();
   toast(t.favorite ? 'Zu Lieblingssongs hinzugefügt' : 'Aus Lieblingssongs entfernt');
   updatePlayerUI();
   rerenderKeepScroll();
@@ -754,6 +767,21 @@ async function toggleFav(t) {
 async function createPlaylist(name, ids = []) {
   for (const id of ids) await keepTrack(getTrack(id));
   const p = { id: uid(), name: name.trim(), trackIds: [...ids], createdAt: Date.now() };
+  await db.put('playlists', p);
+  state.playlists.push(p);
+  return p;
+}
+
+async function createSmartPlaylist(name, rules) {
+  const clean = cleanSmartRules(rules);
+  if (!clean) return null;
+  const p = {
+    id: uid(),
+    name: name.trim(),
+    smart: clean,
+    trackIds: smartTrackIds(state.tracks, clean),
+    createdAt: Date.now(),
+  };
   await db.put('playlists', p);
   state.playlists.push(p);
   return p;
@@ -1157,6 +1185,37 @@ function startViz() {
 }
 
 // ---------- Actions ----------
+function smartPlaylistSheet(p = null) {
+  const r = p?.smart || {};
+  openSheet(`<h3>${p ? 'Smart-Playlist bearbeiten' : 'Neue Smart-Playlist'}</h3>
+    <form data-form="smart-playlist" ${p ? `data-id="${esc(p.id)}"` : ''}>
+      <label>Name<input class="input" name="name" value="${esc(p?.name || '')}" maxlength="100" required autocomplete="off"></label>
+      <label>Genre enthält<input class="input" name="genre" value="${esc(r.genre || '')}" maxlength="80" placeholder="z. B. Jazz, Rock, Ambient"></label>
+      <div class="row">
+        <label>Lieblingssongs
+          <select class="input" name="favorite"><option value="0">Egal</option><option value="1"${r.favorite ? ' selected' : ''}>Nur Favoriten</option></select>
+        </label>
+        <label>Mindest-Wiedergaben<input class="input" name="minPlays" type="number" min="0" max="100000" value="${r.minPlays || 0}"></label>
+      </div>
+      <div class="row">
+        <label>Nicht gehört seit<input class="input" name="notPlayedDays" type="number" min="0" max="3650" value="${r.notPlayedDays || 0}" aria-label="Nicht gehört seit Tagen"></label>
+        <label>Mindestens Tage</label>
+      </div>
+      <div class="row">
+        <label>Min. BPM<input class="input" name="bpmMin" type="number" min="0" max="300" value="${r.bpmMin || 0}"></label>
+        <label>Max. BPM<input class="input" name="bpmMax" type="number" min="0" max="300" value="${r.bpmMax || 0}"></label>
+      </div>
+      <div class="row">
+        <label>Sortierung<select class="input" name="sort">
+          ${[['added', 'Zuletzt hinzugefügt'], ['plays', 'Meistgehört'], ['title', 'Titel A–Z'], ['random', 'Zufall']].map(([v, l]) => `<option value="${v}"${(r.sort || 'added') === v ? ' selected' : ''}>${l}</option>`).join('')}
+        </select></label>
+        <label>Anzahl<input class="input" name="limit" type="number" min="1" max="500" value="${r.limit || 50}" required></label>
+      </div>
+      <div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-action="close-sheet">Abbrechen</button>
+      <button class="btn btn-primary">${p ? 'Speichern' : 'Erstellen'}</button></div>
+    </form>`);
+}
+
 function listFromVisible() {
   const tab = state.route.param || 'songs';
   const q = state.libQuery.trim().toLowerCase();
@@ -1169,6 +1228,11 @@ function listFromVisible() {
 const ACTIONS = {
   nav: (el) => { closeSheet(); closeNowPlaying(); go(el.dataset.view, el.dataset.param || ''); $('#main').scrollTop = 0; },
   back: () => history.back(),
+  'new-smart-playlist': () => smartPlaylistSheet(),
+  'smart-playlist-edit': (el) => {
+    const p = state.playlists.find((x) => x.id === el.dataset.id);
+    if (p) smartPlaylistSheet(p);
+  },
   import: () => $('#file-input').click(),
   'import-folder': () => $('#folder-input').click(),
   'play-in': (el) => {
@@ -1275,11 +1339,13 @@ const ACTIONS = {
   },
   'playlist-menu': (el) => {
     state.menu = { playlistId: el.dataset.id };
+    const p = state.playlists.find((x) => x.id === el.dataset.id);
     openSheet(`<h3>Playlist</h3>
       <button class="sheet-item" data-action="share-playlist">${icon('share')}Playlist teilen</button>
       ${!DEMO && state.account?.access ? `<button class="sheet-item" data-action="tg-from">${icon('person')}Mit anderen zusammen füllen</button>` : ''}
       <button class="sheet-item" data-action="pl-download">${icon('download')}Playlist herunterladen</button>
       <button class="sheet-item" data-action="pl-queue">${icon('queue')}Zur Warteschlange hinzufügen</button>
+      ${p?.smart ? `<button class="sheet-item" data-action="smart-playlist-edit" data-id="${esc(p.id)}">${icon('tune')}Regeln bearbeiten</button>` : ''}
       <button class="sheet-item" data-action="pl-rename">${icon('edit')}Umbenennen</button>
       <button class="sheet-item danger" data-action="pl-delete">${icon('delete')}Playlist löschen</button>`);
   },
@@ -1361,7 +1427,40 @@ const ACTIONS = {
 };
 
 Object.assign(ACTIONS, accountActions, lyricsActions, forYouActions, studioActions, catalogActions, shareActions, driveActions, partyActions, fitnessActions, recognizeActions, podcastActions, searchActions, recapActions, connectActions, kidsActions, metaActions, audiusActions, jamendoActions, syncActions, backupActions, adminActions, archiveActions, weeklyActions, togetherActions, feedbackActions, alarmActions, { 'phone-setup': () => openNative('setup') });
-const FORMS = { ...accountForms, ...lyricsForms, ...forYouForms, ...driveForms, ...podcastForms, ...searchForms, ...kidsForms, ...metaForms, ...audiusForms, ...jamendoForms, ...adminForms, ...archiveForms, ...feedbackForms, ...alarmForms };
+async function saveSmartPlaylistForm(form) {
+  const name = form.name.value.trim();
+  if (!name) return;
+  const rules = {
+    genre: form.genre.value,
+    favorite: form.favorite.value === '1',
+    minPlays: form.minPlays.value,
+    notPlayedDays: form.notPlayedDays.value,
+    bpmMin: form.bpmMin.value,
+    bpmMax: form.bpmMax.value,
+    sort: form.sort.value,
+    limit: form.limit.value,
+  };
+  const id = form.dataset.id;
+  if (id) {
+    const p = state.playlists.find((x) => x.id === id);
+    if (!p) return;
+    p.name = name;
+    p.smart = cleanSmartRules(rules);
+    p.trackIds = smartTrackIds(state.tracks, p.smart);
+    await db.put('playlists', p);
+  } else {
+    await createSmartPlaylist(name, rules);
+  }
+  closeSheet();
+  render();
+  toast(id ? 'Smart-Playlist gespeichert' : 'Smart-Playlist erstellt');
+}
+
+const FORMS = {
+  ...accountForms, ...lyricsForms, ...forYouForms, ...driveForms, ...podcastForms, ...searchForms, ...kidsForms,
+  ...metaForms, ...audiusForms, ...jamendoForms, ...adminForms, ...archiveForms, ...feedbackForms, ...alarmForms,
+  'smart-playlist': saveSmartPlaylistForm,
+};
 
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-action]');

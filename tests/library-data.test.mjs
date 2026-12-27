@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EMPTY, cleanDoc, merge, fingerprint, split, join, keyOf, refOf, harmless, mergeHistory } from '../js/library-data.js';
+import { cleanSmartRules, matchesSmartRules, smartTrackIds } from '../js/smart-playlists.js';
 
 const R = (...k) => k.map((x) => ({ k: `cat:${x}`, t: x, a: '' }));
 const P = (id, name, ...songs) => ({ id, name, createdAt: 1, items: R(...songs) });
@@ -78,4 +79,25 @@ test('Sicherung: Verläufe ohne Doppelte, kein Markup aus Dateien', () => {
   assert.deepEqual(mergeHistory({ a: 1 }, { a: 9, b: 2 }), { a: 1, b: 2 });
   assert.ok(!/[<>"]/.test(harmless({ x: '<img src="a">' }).x));
   assert.equal(JSON.stringify(harmless(JSON.parse('{"__proto__":{"a":1},"b":2}'))), '{"b":2}');
+});
+
+test('Smart-Playlists prüfen Regeln und begrenzen Ergebnisse', () => {
+  const rules = cleanSmartRules({ genre: 'Rock', favorite: true, notPlayedDays: 30, minPlays: 2, bpmMin: 100, bpmMax: 180, limit: 2, sort: 'plays' });
+  const now = Date.UTC(2026, 0, 31);
+  const tracks = [
+    { id: 'a', title: 'A', genre: 'Alternative Rock', favorite: true, plays: 3, lastPlayed: Date.UTC(2025, 11, 1), bpm: 120 },
+    { id: 'b', title: 'B', genre: 'Rock', favorite: true, plays: 8, lastPlayed: 0, bpm: 150 },
+    { id: 'c', title: 'C', genre: 'Jazz', favorite: true, plays: 9, lastPlayed: 0, bpm: 140 },
+  ];
+  assert.equal(matchesSmartRules(tracks[0], rules, now), true);
+  assert.equal(matchesSmartRules(tracks[2], rules, now), false);
+  assert.deepEqual(smartTrackIds(tracks, rules, now), ['b', 'a']);
+});
+
+test('Smart-Regeln werden bei Fremddaten bereinigt', () => {
+  const d = cleanDoc({ v: 1, playlists: [{ id: 'smart', name: 'Workout', createdAt: 1, items: [], smart: { genre: '<Rock>', favorite: true, limit: 9999, bpmMin: -10, bpmMax: 999 } }], favs: [], radio: [], pods: [] });
+  assert.equal(d.playlists[0].smart.genre, '<Rock>');
+  assert.equal(d.playlists[0].smart.limit, 500);
+  assert.equal(d.playlists[0].smart.bpmMin, 0);
+  assert.equal(d.playlists[0].smart.bpmMax, 300);
 });
