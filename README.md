@@ -37,6 +37,7 @@ Melody ist eine Musik-App für **iPhone, iPad, Android, Windows, macOS und Linux
 
 ### 🚗 Fahrermodus – sicher unterwegs
 - **Karte mit Navigation** (OpenStreetMap): Ziel suchen, Route, Abbiege-Hinweise mit Entfernung, Ankunftszeit, automatische Neuberechnung beim Verfahren.
+- **Offline-Karten**: „Karte speichern“ lädt Kartenkacheln um den aktuellen Standort für Zoomstufen 12 bis 16. Bereits angesehene Karten werden zusätzlich zwischengespeichert; vorher gesuchte Orte und berechnete Routen bleiben offline verfügbar.
 - **Mit Google Maps, Apple Karten oder Waze navigieren**: Unter der Suche wählst du die Navigations-App. Ziele öffnen sich dann direkt dort, die Musik von Melody läuft im Hintergrund weiter. Auch eine laufende Melody-Route lässt sich mit einem Tipp übergeben. (Eine Google-Karte direkt in Melody bräuchte einen kostenpflichtigen API-Schlüssel, und Google erlaubt darauf keine eigene Abbiege-Navigation.)
 - **Sprachansagen** („In 350 Metern links abbiegen auf Hauptstraße“). Die Musik wird dabei automatisch leiser.
 - **Sprachsteuerung**: „Nächster Song“, „Leiser“, „Spiel Sommerwind“, „Spiel Gute Laune“, „Navigiere nach Zeil 10“, „Wann kommen wir an?“, „Gefällt mir“.
