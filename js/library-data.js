@@ -53,18 +53,29 @@ const pod = (p) => {
   return feed ? { feed, title: text(p.title, 200) || 'Podcast', author: text(p.author, 200), image: /^podcasts\/[\w-]+\/[\w-]+\.jpg$/.test(p.image) ? p.image : web(p.image) } : null;
 };
 
+import { cleanSmartRules } from './smart-playlists.js';
+
 // Data from the server or from a file is never trusted as it is.
 export function cleanDoc(d) {
   if (!d || typeof d !== 'object' || d.v !== 1) return null;
   return {
     v: 1,
-    playlists: unique(arr(d.playlists, 1000).map((p) => (/^[\w-]{1,64}$/.test(p?.id) ? { id: p.id, name: text(p.name, 100) || 'Playlist', createdAt: num(p.createdAt), items: refs(p.items) } : null)), 'id'),
+    playlists: unique(arr(d.playlists, 1000).map((p) => (/^[\w-]{1,64}$/.test(p?.id) ? {
+      id: p.id,
+      name: text(p.name, 100) || 'Playlist',
+      createdAt: num(p.createdAt),
+      items: refs(p.items),
+      ...(() => {
+        const smart = cleanSmartRules(p.smart);
+        return smart ? { smart } : {};
+      })(),
+    } : null)), 'id'),
     favs: refs(d.favs), radio: unique(arr(d.radio, 500).map(station), 'id'), pods: unique(arr(d.pods, 500).map(pod), 'feed'),
   };
 }
 
 // What counts as a difference: names, songs and their order. Not covers or durations.
-const plKey = (p) => JSON.stringify([p.name, p.items.map((r) => r.k)]);
+const plKey = (p) => JSON.stringify([p.name, p.items.map((r) => r.k), p.smart || null]);
 export function fingerprint(d) {
   return JSON.stringify([
     d.playlists.map((p) => [p.id, plKey(p)]).sort((a, b) => (a[0] < b[0] ? -1 : 1)),

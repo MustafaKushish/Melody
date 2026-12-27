@@ -18,7 +18,7 @@ export async function readLibrary() {
   const away = await loadAway();
   return {
     v: 1,
-    playlists: state.playlists.map((p) => ({ id: p.id, name: p.name, createdAt: p.createdAt || 0, items: join(p.trackIds.map(getTrack).filter(Boolean).map(refOf).filter(Boolean), p.missing) })),
+    playlists: state.playlists.map((p) => ({ id: p.id, name: p.name, createdAt: p.createdAt || 0, items: join(p.trackIds.map(getTrack).filter(Boolean).map(refOf).filter(Boolean), p.missing), ...(p.smart ? { smart: p.smart } : {}) })),
     favs: join(state.tracks.filter((t) => t.favorite).map(refOf).filter(Boolean), away.map((ref) => ({ at: Infinity, ref }))),
     radio: radioFavs().map((s) => ({ ...s })), pods: subscriptions(),
   };
@@ -63,8 +63,9 @@ export async function writeLibrary(doc, before) {
   state.playlists = doc.playlists.map((d) => {
     const { ids, missing } = split(d.items, find);
     const p = old.get(d.id) || { id: d.id, createdAt: d.createdAt || Date.now() };
-    const next = { name: d.name, trackIds: ids, missing };
-    if (JSON.stringify([p.name, p.trackIds, p.missing || []]) !== JSON.stringify([d.name, ids, missing])) { Object.assign(p, next); writes.push(db.put('playlists', p)); }
+    const next = { name: d.name, trackIds: ids, missing, ...(d.smart ? { smart: d.smart } : {}) };
+    if (!d.smart) delete p.smart;
+    if (JSON.stringify([p.name, p.trackIds, p.missing || [], p.smart || null]) !== JSON.stringify([d.name, ids, missing, d.smart || null])) { Object.assign(p, next); writes.push(db.put('playlists', p)); }
     return p;
   }).sort((a, b) => a.createdAt - b.createdAt);
 

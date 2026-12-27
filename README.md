@@ -179,6 +179,11 @@ Melody ist eine Musik-App für **iPhone, iPad, Android, Windows, macOS und Linux
 - Wer die Playlist angelegt hat, kann Personen entfernen; der alte Einladungslink gilt danach nicht mehr. Geht diese Person selbst, übernimmt die nächste.
 - Eigene Musikdateien werden nie hochgeladen: Andere hören sie nur, wenn sie dieselbe Datei haben. Braucht den Melody-Server.
 
+### 🧩 Smart-Playlists
+- Playlists werden automatisch nach Regeln gefüllt: Lieblingssongs, Genre, Wiedergaben, letzte Wiedergabe, Tempo und maximale Anzahl.
+- Die Liste kann nach Hinzufügen, Wiedergaben, Titel oder Zufall sortiert werden und passt sich bei Änderungen in der Bibliothek an.
+- Regeln lassen sich jederzeit bearbeiten. Smart-Playlists werden mit der normalen Playlist-Sicherung und dem Geräteabgleich gespeichert.
+
 ### 🛟 Problem melden
 - Einstellungen → „Problem melden“: Text schreiben, absenden. Dazu gehen Name, E-Mail und ein paar technische Angaben (App-Version, Gerät und Browser, geöffnete Seite, Wiedergabe). „Das wird mitgeschickt“ zeigt sie vorher an. Ohne Server lässt sich der Text teilen oder kopieren.
 - Meldungen erscheinen in der Verwaltung im Reiter „Meldungen“ und lassen sich dort abhaken.
