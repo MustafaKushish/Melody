@@ -36,6 +36,7 @@ import { cleanSmartRules, smartTrackIds } from './smart-playlists.js';
 import { showArt, trackChanged, playingChanged, nowPlayingOpened, vizColors, artOf } from './fx.js';
 import { kidsActions, kidsForms, kidsActive, kidsAllows, kidsKey, onKidsInput, initKids, refreshKids } from './kids.js';
 import { viewStudio, afterStudioRender, studioActions, onStudioInput, reportPreset } from './studio.js';
+import { viewListening, viewListeningRoom, viewListenJoin, listeningActions, listeningForms, listeningChanged, forgetListening } from './listening.js';
 import {
   $, esc, fmt, fmtLong, hue, plural, byText, toast, state, hooks, getTrack, go,
   coverUrl, coverHTML, groupCover, setRangeP, skeleton, openSheet, closeSheet, promptSheet, confirmSheet,
@@ -123,6 +124,7 @@ const NAV = [
   { id: 'search', label: 'Suchen', icon: 'search', group: 'music', mobile: 2 },
   { id: 'library', label: 'Bibliothek', icon: 'library', group: 'music', mobile: 4 },
   { id: 'playlists', label: 'Playlists', icon: 'playlist', group: 'music' },
+  { id: 'listening', label: 'Gemeinsam hören', icon: 'radio', group: 'music' },
   { id: 'discover', label: 'Entdecken', icon: 'explore', group: 'find' },
   { id: 'audius', label: 'Freie Musik', icon: 'globe', group: 'find' },
   { id: 'radio', label: 'Radio', icon: 'radio', group: 'find' },
@@ -179,6 +181,9 @@ const VIEWS = {
   archive: () => viewArchive(freeMusicTabs('archive')),
   weekly: viewWeekly,
   together: viewTogether,
+  listening: viewListening,
+  'listen-room': viewListeningRoom,
+  'listen-join': viewListenJoin,
   join: viewJoin,
   alarm: viewAlarm,
   library: viewLibrary,
@@ -219,7 +224,7 @@ function render() {
   // A new page fades in; re-renders of the same page (e.g. after a like) stay still.
   const key = `${view}/${state.route.param}`;
   if (key !== lastViewKey) { main.classList.remove('view-enter'); void main.offsetWidth; main.classList.add('view-enter'); lastViewKey = key; }
-  const navView = { jamendo: 'audius', archive: 'audius', weekly: 'foryou', together: 'playlists', join: 'playlists', album: 'library', artist: 'library', playlist: 'playlists', premium: 'account', shared: 'playlists', podcast: 'podcasts' }[view] || view;
+  const navView = { jamendo: 'audius', archive: 'audius', weekly: 'foryou', together: 'playlists', join: 'playlists', 'listen-room': 'listening', 'listen-join': 'listening', album: 'library', artist: 'library', playlist: 'playlists', premium: 'account', shared: 'playlists', podcast: 'podcasts' }[view] || view;
   document.querySelectorAll('.nav-item').forEach((el) => {
     const inBar = NAV.some((n) => n.mobile && n.id === navView);
     const on = el.dataset.view === navView || (el.dataset.view === 'more' && !inBar);
@@ -1426,7 +1431,7 @@ const ACTIONS = {
   },
 };
 
-Object.assign(ACTIONS, accountActions, lyricsActions, forYouActions, studioActions, catalogActions, shareActions, driveActions, partyActions, fitnessActions, recognizeActions, podcastActions, searchActions, recapActions, connectActions, kidsActions, metaActions, audiusActions, jamendoActions, syncActions, backupActions, adminActions, archiveActions, weeklyActions, togetherActions, feedbackActions, alarmActions, { 'phone-setup': () => openNative('setup') });
+Object.assign(ACTIONS, accountActions, lyricsActions, forYouActions, studioActions, catalogActions, shareActions, driveActions, partyActions, fitnessActions, recognizeActions, podcastActions, searchActions, recapActions, connectActions, kidsActions, metaActions, audiusActions, jamendoActions, syncActions, backupActions, adminActions, archiveActions, weeklyActions, togetherActions, listeningActions, feedbackActions, alarmActions, { 'phone-setup': () => openNative('setup') });
 async function saveSmartPlaylistForm(form) {
   const name = form.name.value.trim();
   if (!name) return;
@@ -1458,7 +1463,7 @@ async function saveSmartPlaylistForm(form) {
 
 const FORMS = {
   ...accountForms, ...lyricsForms, ...forYouForms, ...driveForms, ...podcastForms, ...searchForms, ...kidsForms,
-  ...metaForms, ...audiusForms, ...jamendoForms, ...adminForms, ...archiveForms, ...feedbackForms, ...alarmForms,
+  ...metaForms, ...audiusForms, ...jamendoForms, ...adminForms, ...archiveForms, ...feedbackForms, ...alarmForms, ...listeningForms,
   'smart-playlist': saveSmartPlaylistForm,
 };
 
@@ -1635,12 +1640,13 @@ hooks.sheetClosed = onSheetClosed;
 hooks.syncVolume = () => updateVolumeUI();
 hooks.accountChanged = (a) => {
   if (a?.access && !a.offline) { startConnect(); syncNow(); loadTogether(); } else stopConnect();
-  if (!a) forgetTogether();
+  if (!a) { forgetTogether(); forgetListening(); }
   renderNav();
 };
 hooks.confirm = confirmSheet;
 hooks.libraryRemote = remoteChanged;
 hooks.togetherChanged = loadTogether;
+hooks.listeningChanged = listeningChanged;
 hooks.addToPlaylist = addToPlaylistSheet;
 hooks.sing = openSing;
 hooks.recognize = () => recognizeListen();

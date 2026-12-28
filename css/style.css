@@ -734,6 +734,15 @@ a { color: var(--accent-ink); }
 .share-sheet h3 { margin: 6px 0 0; }
 .share-link { display: flex; gap: 8px; width: 100%; }
 .share-link .input { font-size: 13px; }
+.listen-members, .listen-reactions { display: flex; flex-wrap: wrap; gap: 8px; }
+.listen-chat { display: grid; gap: 12px; }
+.listen-messages { display: grid; gap: 8px; max-height: 320px; overflow: auto; }
+.listen-message { display: flex; align-items: baseline; gap: 10px; padding: 8px 10px; border-radius: 12px; background: var(--well); }
+.listen-message b { flex: 0 0 auto; }
+.listen-message span { overflow-wrap: anywhere; }
+.listen-message small { margin-left: auto; color: var(--text-3); white-space: nowrap; }
+.listen-compose { display: flex; align-items: center; gap: 8px; }
+.listen-compose .input { min-width: 0; flex: 1; }
 .share-targets { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 .share-targets a.chip { text-decoration: none; }
 

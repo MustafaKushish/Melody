@@ -180,6 +180,11 @@ Melody ist eine Musik-App für **iPhone, iPad, Android, Windows, macOS und Linux
 - Wer die Playlist angelegt hat, kann Personen entfernen; der alte Einladungslink gilt danach nicht mehr. Geht diese Person selbst, übernimmt die nächste.
 - Eigene Musikdateien werden nie hochgeladen: Andere hören sie nur, wenn sie dieselbe Datei haben. Braucht den Melody-Server.
 
+### 🎧 Gemeinsam hören
+- Erstelle einen Hörraum und lade andere per Link ein. Der Gastgeber steuert die Wiedergabe; bei allen Gästen werden Titel und Position live synchronisiert.
+- Im Raum gibt es Chat und schnelle Emoji-Reaktionen. Eigene Musikdateien sind nur hörbar, wenn die Datei bei allen vorhanden ist.
+- Übertragen werden nur Titel/Position und Chat, niemals Audiodateien. Hörräume benötigen ein Melody-Konto mit Zugang und den Melody-Server. Ein Raum wird beendet, wenn der Gastgeber ihn verlässt.
+
 ### 🧩 Smart-Playlists
 - Playlists werden automatisch nach Regeln gefüllt: Lieblingssongs, Genre, Wiedergaben, letzte Wiedergabe, Tempo und maximale Anzahl.
 - Die Liste kann nach Hinzufügen, Wiedergaben, Titel oder Zufall sortiert werden und passt sich bei Änderungen in der Bibliothek an.

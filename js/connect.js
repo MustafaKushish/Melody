@@ -87,6 +87,7 @@ export function startConnect() {
     else if (!$('#sheet').hidden && $('#sheet .cn-list')) renderList();
   });
   es.addEventListener('together', () => hooks.togetherChanged?.());
+  es.addEventListener('listening', (e) => hooks.listeningChanged?.(JSON.parse(e.data)));
   es.addEventListener('library', (e) => hooks.libraryRemote?.(JSON.parse(e.data)));
   es.addEventListener('command', (e) => runCommand(JSON.parse(e.data)));
   es.addEventListener('error', () => {
