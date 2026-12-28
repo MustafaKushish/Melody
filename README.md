@@ -106,8 +106,9 @@ Melody ist eine Musik-App für **iPhone, iPad, Android, Windows, macOS und Linux
 
 ### 📊 Melody-Rückblick
 - Deine Hörstatistik als **Story zum Durchwischen**: Hörzeit, Top-Songs, Top-Künstler, Lieblings-Genres, Podcasts und Radio, für Woche, Monat, Jahr oder alles.
+- **Hörgewohnheiten**: Hörzeit im Vergleich zum Vorzeitraum, durchschnittliche Tageszeit, aktivster Wochentag und Genres im Aufwind. Dazu lokale Songtipps aus deiner Bibliothek, die zu deinen Hörvorlieben passen.
 - **Dein Hörtyp**: Frühaufsteher:in, Tagträumer:in, Feierabend-Fan oder Nachteule, je nachdem, wann du am meisten hörst.
-- **Als Bild teilen** (1080 × 1350, passend für Instagram und WhatsApp). Alles wird nur auf dem Gerät gezählt, nichts geht an einen Server.
+- **Als Bild teilen** (1080 × 1350, passend für Instagram und WhatsApp). Hörverlauf und Empfehlungen werden nur auf dem Gerät berechnet und nicht an einen Server gesendet.
 
 ### 📱 Melody Connect – alle Geräte, eine Musik
 - Melody auf Handy, Laptop, Tablet oder Fernseher mit demselben Konto: **Alle Geräte sehen sich gegenseitig**, live.

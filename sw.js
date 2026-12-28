@@ -1,5 +1,5 @@
 // Offline support: the app shell is cached; everything else (radio API, streams) goes to the network.
-const CACHE = 'melody-v25';
+const CACHE = 'melody-v26';
 const GEO_CACHE = 'melody-geo-v1';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css', 'css/design.css', 'css/fonts/archivo-latin.woff2', 'css/fonts/archivo-latin-ext.woff2',
@@ -8,7 +8,7 @@ const SHELL = [
   'js/catalog.js', 'js/share.js', 'js/demo-api.js', 'js/drive.js', 'js/drive-music.js', 'js/party.js', 'js/fitness.js', 'js/trainer.js', 'js/recognize.js', 'js/fingerprint.js', 'js/bpm.js', 'js/podcasts.js',
   'js/search.js', 'js/recap.js', 'js/connect.js', 'js/kids.js', 'js/a11y.js', 'js/meta.js', 'js/audius.js', 'js/jamendo.js', 'js/fx.js',
   'js/radio.js', 'js/library-data.js', 'js/library.js', 'js/sync.js', 'js/backup.js', 'js/admin.js',
-  'js/archive.js', 'js/archive-data.js', 'js/weekly.js', 'js/weekly-data.js', 'js/together.js', 'js/listening.js', 'js/feedback.js', 'js/native.js', 'js/alarm.js',
+  'js/archive.js', 'js/archive-data.js', 'js/weekly.js', 'js/weekly-data.js', 'js/together.js', 'js/listening.js', 'js/recap-data.js', 'js/feedback.js', 'js/native.js', 'js/alarm.js',
   'catalog/fingerprints.json',
   'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
@@ -21,7 +21,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => ![CACHE, GEO_CACHE].includes(k)).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });

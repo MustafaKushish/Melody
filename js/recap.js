@@ -3,6 +3,7 @@
 import { player } from './player.js';
 import { icon, hydrateIcons } from './icons.js';
 import { $, esc, toast, state, hooks, getTrack, coverHTML, plural, hue, openSheet } from './core.js';
+import { listeningInsights } from './recap-data.js';
 
 const KEY = 'melody.stats';
 const MAX_DAYS = 400;
@@ -166,6 +167,7 @@ function hourChart(hours) {
 
 export function viewRecap() {
   const st = compute(R.period, R.sample ? sampleData() : data);
+  const insight = listeningInsights(R.period, R.sample ? sampleData() : data, state.tracks);
   const ex = R.sample ? { workouts: 9, workoutMin: 310, recognized: 4, sound: 'Melody Signature' } : extras(R.period);
   const tabs = `<div class="tabs">${Object.entries(PERIODS).map(([k, p]) => `<button class="chip${R.period === k ? ' on' : ''}" data-action="recap-period" data-p="${k}">${p.label}</button>`).join('')}
     ${R.sample ? '<button class="chip on" data-action="recap-sample">Beispiel ✕</button>' : ''}</div>`;
@@ -177,6 +179,10 @@ export function viewRecap() {
   }
   const top = st.topTracks[0];
   const share = [['Musik', st.music, 'var(--accent)'], ['Podcasts', st.podcast, '#0ea5e9'], ['Radio', st.radio, '#f6f1f7']].filter((x) => x[1] > 0);
+  const compare = insight.change === null ? 'Noch kein Vorzeitraum zum Vergleichen'
+    : Math.abs(insight.change) < 0.005 ? 'Etwa gleich viel wie im Vorzeitraum'
+      : `${Math.abs(Math.round(insight.change * 100))} % ${insight.change > 0 ? 'mehr' : 'weniger'} als im Vorzeitraum`;
+  const genreChange = insight.genreTrend ? Math.round((insight.genreTrend.share - insight.genreTrend.previousShare) * 100) : 0;
   return `<h1>Dein Rückblick${R.sample ? ' <span class="badge-demo">Beispiel</span>' : ''}</h1>${tabs}
   <div class="story">
     <section class="slide s1">
@@ -185,6 +191,16 @@ export function viewRecap() {
       <div class="split">${share.map(([l, v, c]) => `<i style="flex:${v};background:${c}" title="${l}"></i>`).join('')}</div>
       <div class="legend">${share.map(([l, v, c]) => `<span><b style="background:${c}"></b>${l} ${hrs(v)}</span>`).join('')}</div>
       <p>An ${plural(st.activeDays, 'Tag', 'Tagen')} gehört${st.songs ? ` · ${plural(st.songs, 'verschiedener Song', 'verschiedene Songs')}` : ''}.</p>
+    </section>
+    <section class="slide s6">
+      <span class="kind">Dein Hörverhalten</span>
+      <div class="facts rc-insight-facts">
+        <div><b>${esc(compare)}</b><span>Hörzeit gegenüber dem vergleichbaren Vorzeitraum</span></div>
+        <div><b>${mins(insight.averagePerDay)} Min.</b><span>im Tagesdurchschnitt</span></div>
+        ${insight.strongestWeekday ? `<div><b>${esc(insight.strongestWeekday)}</b><span>dein aktivster Wochentag</span></div>` : ''}
+        ${insight.peakHour !== null ? `<div><b>${insight.peakHour}:00 Uhr</b><span>deine häufigste Hörzeit</span></div>` : ''}
+        ${insight.genreTrend ? `<div><b>${esc(insight.genreTrend.genre)}</b><span>${genreChange > 0 ? `Anteil um ${genreChange} Prozentpunkte gestiegen` : genreChange < 0 ? `Anteil um ${Math.abs(genreChange)} Prozentpunkte gesunken` : 'dein meistgehörtes Genre'}</span></div>` : ''}
+      </div>
     </section>
     ${top ? `<section class="slide s2">
       <span class="kind">Dein Song Nr. 1</span>
@@ -202,6 +218,13 @@ export function viewRecap() {
       <div class="type"><span class="emoji">${st.type.emoji}</span><h2>${st.type.name}</h2><p>${st.type.text}</p></div>
       ${hourChart(st.hours)}
       ${st.bestDay ? `<p class="small">Rekordtag: <b>${new Date(st.bestDay.day).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</b> mit ${mins(st.bestDay.secs)} Minuten.</p>` : ''}
+    </section>` : ''}
+    ${insight.suggestions.length ? `<section class="slide s6">
+      <span class="kind">Passt zu deinem Hörprofil</span>
+      <p>Ein lokaler Vorschlag aus deinen Genres und Lieblingssongs – noch nicht in diesem Zeitraum gehört.</p>
+      <div class="rc-suggestions">${insight.suggestions.map((t) => `<button class="card" data-action="recap-play-track" data-id="${esc(t.id)}">
+        ${coverHTML(t, 'md')}<span class="t">${esc(t.title)}</span><span class="a">${esc(t.artist)}</span></button>`).join('')}</div>
+      ${insight.suggestions.length > 1 ? `<button class="btn btn-primary" data-action="recap-play-insights">${icon('play')}Vorschläge abspielen</button>` : ''}
     </section>` : ''}
     <section class="slide s5">
       <span class="kind">Mehr als Musik</span>
@@ -273,6 +296,12 @@ export const recapActions = {
   'recap-period': (el) => { R.period = el.dataset.p; hooks.render(); },
   'recap-sample': () => { R.sample = !R.sample; hooks.render(); },
   'recap-share': () => shareImage().catch(() => toast('Bild konnte nicht erstellt werden.')),
+  'recap-play-track': (el) => { if (getTrack(el.dataset.id)) hooks.play([el.dataset.id], 0); },
+  'recap-play-insights': () => {
+    const insight = listeningInsights(R.period, R.sample ? sampleData() : data, state.tracks);
+    const ids = insight.suggestions.map((track) => track.id);
+    if (ids.length) hooks.play(ids, 0);
+  },
 };
 
 // Test hooks
