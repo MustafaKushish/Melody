@@ -18,6 +18,7 @@ import { readSync, writeSync, deleteSync } from './sync.js';
 import {
   listTogether, createTogether, addItems, removeItem, moveItem, renameTogether, inviteCode, peek, joinTogether, leaveTogether, kick, leaveAll,
 } from './together.js';
+import { listRooms, createRoom, joinRoom, readRoom, updateRoomState, postRoomMessage, leaveRoom } from './listening.js';
 import { addFeedback, listFeedback, finishFeedback } from './feedback.js';
 import { mailEnabled } from './mail.js';
 import { overview, listUsers, grant, resetLink, newVouchers, listVouchers } from './admin.js';
@@ -217,6 +218,19 @@ for (const [step, fn] of Object.entries({
   route('POST', `/api/together/${step}`, ({ req, body }) => {
     const u = withAccess(req);
     rateLimit(`together:${u.id}`, 600, 3600000);
+    return fn(u, body);
+  });
+}
+
+// Social listening rooms
+route('GET', '/api/listening', ({ req }) => listRooms(withAccess(req)));
+route('GET', '/api/listening/room', ({ req, query }) => readRoom(withAccess(req), query.get('id')));
+for (const [step, fn] of Object.entries({
+  create: createRoom, join: joinRoom, state: updateRoomState, message: postRoomMessage, leave: leaveRoom,
+})) {
+  route('POST', `/api/listening/${step}`, ({ req, body }) => {
+    const u = withAccess(req);
+    rateLimit(`listening:${u.id}`, 600, 600000);
     return fn(u, body);
   });
 }
